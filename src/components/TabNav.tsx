@@ -1,8 +1,7 @@
 import { Pill, ReceiptText, Stethoscope, Vault } from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { impactLight } from '../lib/haptics';
-
-export type TabId = 'ration' | 'receipt' | 'vaults' | 'clinic';
+import type { TabId } from '../types/walletomy';
 
 interface TabNavProps {
   activeTab: TabId;

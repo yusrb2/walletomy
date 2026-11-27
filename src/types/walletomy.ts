@@ -1,0 +1,94 @@
+export type TabId = 'ration' | 'receipt' | 'vaults' | 'clinic';
+
+export type CategoryId = 'food' | 'transport' | 'daily' | 'impulse' | 'study';
+
+export type TransactionType = 'expense' | 'income' | 'sweep';
+
+export type EnvelopeKind = 'bill' | 'sinking';
+
+export type QuarantineStatus = 'cooling' | 'purchased' | 'discarded';
+
+export interface Transaction {
+  id: string;
+  cycleId: string;
+  type: TransactionType;
+  amount: number;
+  category: CategoryId;
+  note: string;
+  dateKey: string;
+  timestamp: number;
+  jarId?: string;
+}
+
+export interface FixedEnvelope {
+  id: string;
+  name: string;
+  amount: number;
+  kind: EnvelopeKind;
+  active: boolean;
+  createdAt: number;
+}
+
+export interface SavingsJar {
+  id: string;
+  name: string;
+  targetAmount: number;
+  currentAmount: number;
+  createdAt: number;
+}
+
+export interface QuarantineItem {
+  id: string;
+  name: string;
+  price: number;
+  createdAt: number;
+  unlockAt: number;
+  status: QuarantineStatus;
+  workHoursCost: number;
+  dailyImpact: number;
+  resolvedAt?: number;
+}
+
+export interface ArchivedCycle {
+  id: string;
+  label: string;
+  startDateKey: string;
+  endDateKey: string;
+  monthlyIncome: number;
+  totalExtraIncome: number;
+  totalFixedBills: number;
+  totalLockedSavings: number;
+  totalSpent: number;
+  totalSwept: number;
+  leftoverAmount: number;
+  sweptToJarId?: string;
+  archivedAt: number;
+  transactionCount: number;
+}
+
+export interface AppSettings {
+  id: 'main';
+  monthlyIncome: number;
+  paydayDate: number;
+  workHoursPerMonth: number;
+  privacyBlur: boolean;
+  hapticsEnabled: boolean;
+  activeCycleId: string;
+  demoMode: boolean;
+  createdAt: number;
+}
+
+export interface WalletomyDataset {
+  settings: AppSettings;
+  transactions: Transaction[];
+  envelopes: FixedEnvelope[];
+  jars: SavingsJar[];
+  quarantine: QuarantineItem[];
+  cycles: ArchivedCycle[];
+}
+
+export interface WalletomyBackup extends WalletomyDataset {
+  app: 'walletomy';
+  schemaVersion: 1;
+  exportedAt: string;
+}
