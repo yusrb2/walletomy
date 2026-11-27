@@ -1,5 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { Eye, EyeOff, Pill, Undo2 } from 'lucide-preact';
+import { ClinicDesk } from './components/ClinicDesk';
 import { RationCharts } from './components/RationCharts';
 import { RationHeroCard } from './components/RationHeroCard';
 import { ReceiptRoll } from './components/ReceiptRoll';
@@ -97,14 +98,7 @@ export function App() {
 
             {currentTab === 'vaults' && <VaultsDesk />}
 
-            {currentTab === 'clinic' && (
-              <section class="apothecary-card p-5 space-y-2">
-                <span class="rx-stamp text-xs bg-sky text-sky-ink">APOTHECARY CLINIC</span>
-                <p class="text-sm text-ink-muted">
-                  Zero cloud. Zero login. Cycle resets and local CSV/JSON exports ready.
-                </p>
-              </section>
-            )}
+            {currentTab === 'clinic' && <ClinicDesk />}
           </>
         )}
       </main>
