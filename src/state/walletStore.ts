@@ -1,4 +1,4 @@
-import { signal } from '@preact/signals';
+import { computed, signal } from '@preact/signals';
 import {
   deleteEnvelopeById,
   deleteJarById,
@@ -16,6 +16,13 @@ import {
 import { generateId, toLocalDateKey } from '../lib/date';
 import { createDefaultStarterData, createRealisticDemoData } from '../lib/demoSeed';
 import { setHapticsEnabled } from '../lib/haptics';
+import {
+  computeCategoryBreakdown,
+  computeDailyHistory,
+  computeRationSnapshot,
+  computeSevenDayAvgSurplus,
+  computeSevenDaySeries,
+} from '../lib/rationEngine';
 import type {
   AppSettings,
   ArchivedCycle,
@@ -49,6 +56,26 @@ export interface UndoToastState {
 
 export const undoToast = signal<UndoToastState | null>(null);
 export const statusNotice = signal<string | null>(null);
+
+export const rationSnapshot = computed(() =>
+  computeRationSnapshot(settings.value, transactions.value, envelopes.value)
+);
+
+export const dailyHistoryMap = computed(() =>
+  computeDailyHistory(settings.value, transactions.value, envelopes.value)
+);
+
+export const sevenDaySeries = computed(() =>
+  computeSevenDaySeries(dailyHistoryMap.value, rationSnapshot.value.cycle.todayKey)
+);
+
+export const sevenDayAvgSurplus = computed(() =>
+  computeSevenDayAvgSurplus(dailyHistoryMap.value, rationSnapshot.value.cycle.todayKey)
+);
+
+export const categoryBreakdown = computed(() =>
+  computeCategoryBreakdown(transactions.value, settings.value.activeCycleId)
+);
 
 let undoTimer: number | null = null;
 let noticeTimer: number | null = null;
