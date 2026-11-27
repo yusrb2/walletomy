@@ -16,6 +16,7 @@ import {
 import { generateId, toLocalDateKey } from '../lib/date';
 import { createDefaultStarterData, createRealisticDemoData } from '../lib/demoSeed';
 import { setHapticsEnabled } from '../lib/haptics';
+import { getDict, lang, setLang } from '../lib/i18n';
 import {
   computeCategoryBreakdown,
   computeDailyHistory,
@@ -66,7 +67,7 @@ export const dailyHistoryMap = computed(() =>
 );
 
 export const sevenDaySeries = computed(() =>
-  computeSevenDaySeries(dailyHistoryMap.value, rationSnapshot.value.cycle.todayKey)
+  computeSevenDaySeries(dailyHistoryMap.value, rationSnapshot.value.cycle.todayKey, lang.value)
 );
 
 export const sevenDayAvgSurplus = computed(() =>
@@ -76,6 +77,57 @@ export const sevenDayAvgSurplus = computed(() =>
 export const categoryBreakdown = computed(() =>
   computeCategoryBreakdown(transactions.value, settings.value.activeCycleId)
 );
+
+export interface QuickRepeatPreset {
+  note: string;
+  amount: number;
+  category: CategoryId;
+}
+
+export const quickRepeatPresets = computed<QuickRepeatPreset[]>(() => {
+  const dict = getDict(lang.value);
+  const counts = new Map<
+    string,
+    { note: string; amount: number; category: CategoryId; count: number; latest: number }
+  >();
+
+  for (const t of transactions.value) {
+    if (t.type !== 'expense' || t.amount <= 0) continue;
+    const cleanNote = t.note.trim();
+    if (!cleanNote) continue;
+    const key = `${cleanNote.toLowerCase()}__${Math.round(t.amount)}`;
+    const prev = counts.get(key);
+    if (prev) {
+      prev.count += 1;
+      if (t.timestamp > prev.latest) prev.latest = t.timestamp;
+    } else {
+      counts.set(key, {
+        note: cleanNote,
+        amount: Math.round(t.amount),
+        category: t.category,
+        count: 1,
+        latest: t.timestamp,
+      });
+    }
+  }
+
+  const ranked = Array.from(counts.values())
+    .sort((a, b) => b.count - a.count || b.latest - a.latest)
+    .slice(0, 3)
+    .map(({ note, amount, category }) => ({ note, amount, category }));
+
+  for (const fallback of dict.defaults.quickPresets) {
+    if (ranked.length >= 3) break;
+    const alreadyExists = ranked.some(
+      (item) => item.note.toLowerCase() === fallback.note.toLowerCase() && item.amount === fallback.amount
+    );
+    if (!alreadyExists) {
+      ranked.push(fallback);
+    }
+  }
+
+  return ranked.slice(0, 3);
+});
 
 let undoTimer: number | null = null;
 let noticeTimer: number | null = null;
@@ -98,6 +150,9 @@ function applyDataset(dataset: WalletomyDataset): void {
   quarantine.value = [...dataset.quarantine].sort((a, b) => b.createdAt - a.createdAt);
   cycles.value = [...dataset.cycles].sort((a, b) => b.archivedAt - a.archivedAt);
   setHapticsEnabled(dataset.settings.hapticsEnabled);
+  if (dataset.settings.language === 'id' || dataset.settings.language === 'en') {
+    setLang(dataset.settings.language);
+  }
 }
 
 export async function initStore(): Promise<void> {
@@ -139,7 +194,9 @@ export async function addTransaction(input: {
     type: input.type,
     amount: cleanAmount,
     category: input.category,
-    note: input.note.trim() || (input.type === 'income' ? 'Extra cash inflow' : 'Cash ration item'),
+    note:
+      input.note.trim() ||
+      (input.type === 'income' ? getDict().defaults.incomeNote : getDict().defaults.expenseNote),
     dateKey: input.dateKey ?? toLocalDateKey(new Date(now)),
     timestamp: now,
     jarId: input.jarId,
@@ -187,7 +244,7 @@ export async function removeTransaction(id: string): Promise<void> {
 
   undoToast.value = {
     tx: target,
-    message: `Removed "${target.note}"`,
+    message: getDict().undo.removed(target.note),
   };
   if (undoTimer !== null) {
     window.clearTimeout(undoTimer);
@@ -418,7 +475,7 @@ export async function toggleDemoData(): Promise<boolean> {
   const nextDataset = enableDemo ? createRealisticDemoData() : createDefaultStarterData();
   await replaceAllData(nextDataset);
   applyDataset(nextDataset);
-  showNotice(enableDemo ? 'Realistic Rupiah demo loaded.' : 'Demo cleared. Clean starter ledger.');
+  showNotice(enableDemo ? getDict().notices.demoLoaded : getDict().notices.demoCleared);
   return enableDemo;
 }
 
@@ -426,7 +483,7 @@ export async function loadDemoDataNow(): Promise<void> {
   const demo = createRealisticDemoData();
   await replaceAllData(demo);
   applyDataset(demo);
-  showNotice('Realistic Rupiah demo loaded.');
+  showNotice(getDict().notices.demoLoaded);
 }
 
 export async function importBackupJson(backup: WalletomyBackup): Promise<void> {
@@ -440,12 +497,12 @@ export async function importBackupJson(backup: WalletomyBackup): Promise<void> {
   };
   await replaceAllData(normalized);
   applyDataset(normalized);
-  showNotice('Local JSON backup restored.');
+  showNotice(getDict().notices.backupRestored);
 }
 
 export async function resetAllBlank(): Promise<void> {
   const blank = createDefaultStarterData();
   await replaceAllData(blank);
   applyDataset(blank);
-  showNotice('Ledger wiped to fresh starter state.');
+  showNotice(getDict().notices.ledgerWiped);
 }

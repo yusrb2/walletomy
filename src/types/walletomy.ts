@@ -75,6 +75,7 @@ export interface AppSettings {
   hapticsEnabled: boolean;
   activeCycleId: string;
   demoMode: boolean;
+  language?: 'id' | 'en';
   createdAt: number;
 }
 

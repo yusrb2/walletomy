@@ -325,7 +325,8 @@ export function computeDailyHistory(
 
 export function computeSevenDaySeries(
   historyMap: Map<string, DailyHistoryEntry>,
-  todayKey: string = toLocalDateKey()
+  todayKey: string = toLocalDateKey(),
+  locale: 'id' | 'en' = 'en'
 ): SevenDayPoint[] {
   const points: SevenDayPoint[] = [];
   for (let offset = -6; offset <= 0; offset++) {
@@ -333,8 +334,8 @@ export function computeSevenDaySeries(
     const entry = historyMap.get(dateKey);
     points.push({
       dateKey,
-      dayLabel: formatShortDayLabel(dateKey),
-      shortDate: formatShortDate(dateKey),
+      dayLabel: formatShortDayLabel(dateKey, locale),
+      shortDate: formatShortDate(dateKey, locale),
       inCycle: Boolean(entry?.inCycle),
       allowance: entry?.allowance ?? 0,
       actualSpent: entry?.expenseSpent ?? 0,

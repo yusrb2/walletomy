@@ -1,4 +1,4 @@
-const MONTHS_SHORT = [
+const MONTHS_SHORT_EN = [
   'Jan',
   'Feb',
   'Mar',
@@ -13,7 +13,25 @@ const MONTHS_SHORT = [
   'Dec',
 ];
 
-const WEEKDAYS_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS_SHORT_ID = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'Mei',
+  'Jun',
+  'Jul',
+  'Agu',
+  'Sep',
+  'Okt',
+  'Nov',
+  'Des',
+];
+
+const WEEKDAYS_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_SHORT_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+
+export type DateLocale = 'id' | 'en';
 
 export function pad2(n: number): string {
   return String(Math.trunc(n)).padStart(2, '0');
@@ -60,29 +78,39 @@ export function diffCalendarDays(startKey: string, endKey: string): number {
   return Math.round((msB - msA) / 86_400_000);
 }
 
-export function formatReceiptDate(dateKey: string, todayKey: string = toLocalDateKey()): string {
+export function formatReceiptDate(
+  dateKey: string,
+  todayKey: string = toLocalDateKey(),
+  locale: DateLocale = 'en'
+): string {
+  const months = locale === 'id' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
+  const weekdays = locale === 'id' ? WEEKDAYS_SHORT_ID : WEEKDAYS_SHORT_EN;
   if (dateKey === todayKey) {
     const { month, day } = parseLocalDateKey(dateKey);
-    return `Today · ${day} ${MONTHS_SHORT[month - 1]}`;
+    const label = locale === 'id' ? 'Hari ini' : 'Today';
+    return `${label} · ${day} ${months[month - 1]}`;
   }
   const yesterdayKey = addDays(todayKey, -1);
   if (dateKey === yesterdayKey) {
     const { month, day } = parseLocalDateKey(dateKey);
-    return `Yesterday · ${day} ${MONTHS_SHORT[month - 1]}`;
+    const label = locale === 'id' ? 'Kemarin' : 'Yesterday';
+    return `${label} · ${day} ${months[month - 1]}`;
   }
   const { year, month, day } = parseLocalDateKey(dateKey);
-  const weekday = WEEKDAYS_SHORT[new Date(year, month - 1, day).getDay()];
-  return `${weekday}, ${day} ${MONTHS_SHORT[month - 1]}`;
+  const weekday = weekdays[new Date(year, month - 1, day).getDay()];
+  return `${weekday}, ${day} ${months[month - 1]}`;
 }
 
-export function formatShortDayLabel(dateKey: string): string {
+export function formatShortDayLabel(dateKey: string, locale: DateLocale = 'en'): string {
+  const weekdays = locale === 'id' ? WEEKDAYS_SHORT_ID : WEEKDAYS_SHORT_EN;
   const { year, month, day } = parseLocalDateKey(dateKey);
-  return WEEKDAYS_SHORT[new Date(year, month - 1, day).getDay()];
+  return weekdays[new Date(year, month - 1, day).getDay()];
 }
 
-export function formatShortDate(dateKey: string): string {
+export function formatShortDate(dateKey: string, locale: DateLocale = 'en'): string {
+  const months = locale === 'id' ? MONTHS_SHORT_ID : MONTHS_SHORT_EN;
   const { month, day } = parseLocalDateKey(dateKey);
-  return `${day} ${MONTHS_SHORT[month - 1]}`;
+  return `${day} ${months[month - 1]}`;
 }
 
 export function formatTime24(timestamp: number): string {
