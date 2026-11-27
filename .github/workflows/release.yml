@@ -1,0 +1,78 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Sync Capacitor Android
+        run: npx cap sync android
+
+      - name: Build APK (Signed Release if secrets exist, else Debug)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          WALLETOMY_KEYSTORE_PASSWORD: ${{ secrets.WALLETOMY_KEYSTORE_PASSWORD }}
+          WALLETOMY_KEY_ALIAS: ${{ secrets.WALLETOMY_KEY_ALIAS }}
+          WALLETOMY_KEY_PASSWORD: ${{ secrets.WALLETOMY_KEY_PASSWORD }}
+        run: |
+          cd android
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
+            export WALLETOMY_KEYSTORE_PATH="$PWD/release.keystore"
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/*.apk ../walletomy-release.apk
+          else
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../walletomy-debug.apk
+          fi
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: walletomy-apk
+          path: walletomy-*.apk
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF#refs/tags/}"
+          APK_FILE=$(ls walletomy-*.apk | head -n 1)
+          gh release create "$TAG_NAME" "$APK_FILE" \
+            --title "Walletomy $TAG_NAME" \
+            --notes "Offline-first daily safe-to-spend & cash-rationing Android build ($TAG_NAME)." \
+            || gh release upload "$TAG_NAME" "$APK_FILE" --clobber

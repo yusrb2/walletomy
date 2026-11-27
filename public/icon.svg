@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Warm Oat Paper Tile -->
+  <rect x="24" y="24" width="464" height="464" rx="96" fill="#FAF6F0" stroke="#2D2622" stroke-width="20"/>
+  <!-- Soft Thermal Receipt Slip inside -->
+  <path
+    d="M118 96 H394 V386 L368 408 L342 386 L316 408 L290 386 L264 408 L238 386 L212 408 L186 386 L160 408 L134 386 L118 398 Z"
+    fill="#FFFDF9"
+    stroke="#2D2622"
+    stroke-width="14"
+    stroke-linejoin="round"
+  />
+  <!-- Pastel Mint Apothecary Pill / Dose Header -->
+  <rect x="150" y="132" width="212" height="54" rx="27" fill="#BDE8D5" stroke="#2D2622" stroke-width="12"/>
+  <!-- Rx / Ration Monogram Bar & W Geometry -->
+  <path
+    d="M168 232 L202 328 L256 248 L310 328 L344 232"
+    fill="none"
+    stroke="#2D2622"
+    stroke-width="22"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Subtle Buttercream Perforation Accent -->
+  <circle cx="256" cy="159" r="10" fill="#2D2622"/>
+</svg>
