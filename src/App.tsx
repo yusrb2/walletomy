@@ -1,6 +1,8 @@
 import { useEffect } from 'preact/hooks';
-import { Eye, EyeOff, Pill } from 'lucide-preact';
+import { Eye, EyeOff, Pill, Undo2 } from 'lucide-preact';
+import { RationCharts } from './components/RationCharts';
 import { RationHeroCard } from './components/RationHeroCard';
+import { ReceiptRoll } from './components/ReceiptRoll';
 import { TabNav } from './components/TabNav';
 import { ThermalNumpad } from './components/ThermalNumpad';
 import { impactLight } from './lib/haptics';
@@ -9,9 +11,10 @@ import {
   initStore,
   isHydrated,
   quarantine,
+  restoreDeletedTransaction,
   settings,
   statusNotice,
-  transactions,
+  undoToast,
   updateSettings,
 } from './state/walletStore';
 
@@ -85,12 +88,10 @@ export function App() {
             )}
 
             {currentTab === 'receipt' && (
-              <section class="apothecary-card p-5 space-y-2">
-                <span class="rx-stamp text-xs bg-butter text-butter-ink">THERMAL TAPE</span>
-                <p class="text-sm text-ink-muted">
-                  {transactions.value.length} local ledger entries stored offline.
-                </p>
-              </section>
+              <>
+                <RationCharts />
+                <ReceiptRoll />
+              </>
             )}
 
             {currentTab === 'vaults' && (
@@ -113,6 +114,25 @@ export function App() {
           </>
         )}
       </main>
+
+      {undoToast.value && (
+        <div class="fixed bottom-24 inset-x-0 z-50 px-4 pointer-events-none">
+          <div class="max-w-lg mx-auto apothecary-card bg-ink text-ivory px-3.5 py-2.5 flex items-center justify-between gap-3 pointer-events-auto">
+            <span class="text-xs font-semibold truncate">{undoToast.value.message}</span>
+            <button
+              type="button"
+              onClick={() => {
+                void impactLight();
+                void restoreDeletedTransaction();
+              }}
+              class="tactile-btn bg-butter text-butter-ink px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0"
+            >
+              <Undo2 class="w-3.5 h-3.5" strokeWidth={2.25} />
+              <span>Undo</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       <TabNav
         activeTab={currentTab}
