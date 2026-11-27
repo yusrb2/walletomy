@@ -5,6 +5,7 @@ import { RationHeroCard } from './components/RationHeroCard';
 import { ReceiptRoll } from './components/ReceiptRoll';
 import { TabNav } from './components/TabNav';
 import { ThermalNumpad } from './components/ThermalNumpad';
+import { VaultsDesk } from './components/VaultsDesk';
 import { impactLight } from './lib/haptics';
 import {
   activeTab,
@@ -94,14 +95,7 @@ export function App() {
               </>
             )}
 
-            {currentTab === 'vaults' && (
-              <section class="apothecary-card p-5 space-y-2">
-                <span class="rx-stamp text-xs bg-lavender text-lavender-ink">LOCKED VAULTS</span>
-                <p class="text-sm text-ink-muted">
-                  72-hour cooling ward. Let the urge die naturally.
-                </p>
-              </section>
-            )}
+            {currentTab === 'vaults' && <VaultsDesk />}
 
             {currentTab === 'clinic' && (
               <section class="apothecary-card p-5 space-y-2">
