@@ -1,6 +1,8 @@
 import { useEffect } from 'preact/hooks';
 import { Eye, EyeOff, Pill } from 'lucide-preact';
+import { RationHeroCard } from './components/RationHeroCard';
 import { TabNav } from './components/TabNav';
+import { ThermalNumpad } from './components/ThermalNumpad';
 import { impactLight } from './lib/haptics';
 import {
   activeTab,
@@ -76,12 +78,10 @@ export function App() {
         ) : (
           <>
             {currentTab === 'ration' && (
-              <section class="apothecary-card p-5 space-y-2">
-                <span class="rx-stamp text-xs bg-mint text-mint-ink">RX · RATION DESK</span>
-                <p class="text-sm text-ink-muted">
-                  IndexedDB hydrated ({transactions.value.length} records). Ready for ration engine.
-                </p>
-              </section>
+              <>
+                <RationHeroCard />
+                <ThermalNumpad />
+              </>
             )}
 
             {currentTab === 'receipt' && (
