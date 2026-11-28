@@ -9,7 +9,7 @@ import { getDict, lang } from '../lib/i18n';
 import { activeTab } from '../store/walletomyStore';
 import type { TabId } from '../types/walletomy';
 
-const TOUR_STORAGE_KEY = 'walletomy-tour-v2-done';
+const TOUR_STORAGE_KEY = 'walletomy-tour-v200-done';
 const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
 export const tourActive = signal(false);
@@ -25,8 +25,9 @@ const TOUR_STEPS: TourStepMeta[] = [
   { tab: 'ration', selector: '[data-tour="ration-hero"]', scroll: true },
   { tab: 'ration', selector: '[data-tour="cash-register"]', scroll: true },
   { tab: 'ration', selector: '[data-tour="rollover-strip"]', scroll: true },
+  { tab: 'receipt', selector: '[data-tour="spend-heatmap"]', scroll: true },
   { tab: 'vaults', selector: '[data-tour="tab-vaults"]', scroll: false },
-  { tab: 'clinic', selector: '[data-tour="data-portability"]', scroll: true },
+  { tab: 'clinic', selector: '[data-tour="qr-sync"]', scroll: true },
 ];
 
 export function hasCompletedTour(): boolean {
