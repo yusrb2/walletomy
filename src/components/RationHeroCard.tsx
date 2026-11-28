@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ArrowDownToLine, CalendarClock, FlaskConical, Vault } from 'lucide-preact';
+import {
+  ArrowDownToLine,
+  CalendarClock,
+  FlaskConical,
+  ShieldAlert,
+  Utensils,
+  Vault,
+} from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { formatRupiah } from '../lib/currency';
 import { impactLight, notifySuccess } from '../lib/haptics';
@@ -12,9 +19,13 @@ import {
   loadDemoDataNow,
   rationSnapshot,
   settings,
+  survivalModeActive,
   sweepLeftoverToJar,
   transactions,
+  updateSettings,
 } from '../store/walletomyStore';
+import type { SurvivalModeOverride } from '../types/walletomy';
+import { StatPill } from './ui/StatPill';
 
 const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
@@ -23,6 +34,8 @@ export function RationHeroCard() {
   const dict = getDict(currentLang);
   const snap = rationSnapshot.value;
   const s = settings.value;
+  const isSurvival = survivalModeActive.value;
+  const overrideMode: SurvivalModeOverride = s.survivalModeOverride ?? 'auto';
   const jarList = jars.value;
   const isEmptyStarter = transactions.value.length === 0 && !s.demoMode;
 
@@ -73,29 +86,41 @@ export function RationHeroCard() {
     });
   };
 
-  const statusTone =
-    snap.healthStatus === 'safe'
-      ? {
-          badgeBg: 'bg-matcha text-matcha-ink',
-          ringStroke: '#164A32',
-          ringTrack: '#DFEDE5',
-          tintBg: 'bg-matcha/20',
-        }
-      : snap.healthStatus === 'caution'
-      ? {
-          badgeBg: 'bg-sunbeam text-sunbeam-ink',
-          ringStroke: '#63510C',
-          ringTrack: '#EFE8CA',
-          tintBg: 'bg-sunbeam/25',
-        }
-      : {
-          badgeBg: 'bg-terracotta text-terracotta-ink',
-          ringStroke: '#6E2B19',
-          ringTrack: '#F3DDD6',
-          tintBg: 'bg-terracotta/25',
-        };
+  const cycleSurvivalOverride = () => {
+    void impactLight();
+    const next: SurvivalModeOverride =
+      overrideMode === 'auto' ? 'on' : overrideMode === 'on' ? 'off' : 'auto';
+    void updateSettings({ survivalModeOverride: next });
+  };
 
-  // Percentage of today's ration remaining
+  const statusTone = isSurvival
+    ? {
+        badgeBg: 'bg-terracotta text-terracotta-ink',
+        ringStroke: '#6E2B19',
+        ringTrack: '#F3DDD6',
+        tintBg: 'bg-terracotta/25',
+      }
+    : snap.healthStatus === 'safe'
+    ? {
+        badgeBg: 'bg-matcha text-matcha-ink',
+        ringStroke: '#164A32',
+        ringTrack: '#DFEDE5',
+        tintBg: 'bg-matcha/20',
+      }
+    : snap.healthStatus === 'caution'
+    ? {
+        badgeBg: 'bg-sunbeam text-sunbeam-ink',
+        ringStroke: '#63510C',
+        ringTrack: '#EFE8CA',
+        tintBg: 'bg-sunbeam/25',
+      }
+    : {
+        badgeBg: 'bg-terracotta text-terracotta-ink',
+        ringStroke: '#6E2B19',
+        ringTrack: '#F3DDD6',
+        tintBg: 'bg-terracotta/25',
+      };
+
   const remainingPct =
     snap.todayAllowance <= 0
       ? snap.todayRemaining > 0
@@ -107,30 +132,60 @@ export function RationHeroCard() {
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - remainingPct / 100);
 
+  const overrideLabel =
+    overrideMode === 'on'
+      ? dict.ration.survivalToggleOn
+      : overrideMode === 'off'
+      ? dict.ration.survivalToggleOff
+      : dict.ration.survivalToggleAuto;
+
   return (
     <section
       data-tour="ration-hero"
-      class="riso-card p-4 sm:p-5 space-y-4 overflow-hidden relative"
+      class={cn(
+        'riso-card p-4 sm:p-5 space-y-4 overflow-hidden relative transition-colors',
+        isSurvival && 'bg-gradient-to-br from-sunbeam/25 via-surface to-terracotta/20 border-terracotta'
+      )}
     >
+      {/* Top Status + Survival Mode Toggle */}
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class={cn('riso-pill text-[10px]', statusTone.badgeBg)}>
+            {isSurvival && <ShieldAlert class="w-3 h-3" strokeWidth={2.5} />}
+            <span>
+              {isSurvival
+                ? dict.ration.survivalBadge
+                : dict.ration.statusLabels[snap.healthStatus]}
+            </span>
+          </span>
+          {sweepStampLabel && (
+            <span ref={stampRef} class="riso-pill text-[10px] bg-lilac text-lilac-ink">
+              {sweepStampLabel}
+            </span>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={cycleSurvivalOverride}
+          class={cn(
+            'riso-btn px-2.5 py-1 rounded-full text-[10px] font-mono font-bold uppercase border flex items-center gap-1',
+            isSurvival
+              ? 'bg-terracotta border-transparent text-terracotta-ink'
+              : 'bg-surface-soft border-border text-ink-muted'
+          )}
+          title="Toggle Survival Mode (Auto / On / Off)"
+        >
+          <ShieldAlert class="w-3 h-3" strokeWidth={2.25} />
+          <span>{overrideLabel}</span>
+        </button>
+      </div>
+
       {/* Asymmetric 2-Column Bento Ticket Summary */}
       <div class="grid grid-cols-[1fr_auto] gap-3 items-center">
-        {/* Left: Status Pill + Safe Today Hero Figure + Micro-copy */}
+        {/* Left: Safe Today Hero Figure + Meals Left (Survival) + Micro-copy */}
         <div class="min-w-0 space-y-1.5">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span class={cn('riso-pill text-[10px]', statusTone.badgeBg)}>
-              {dict.ration.statusLabels[snap.healthStatus]}
-            </span>
-            {sweepStampLabel && (
-              <span
-                ref={stampRef}
-                class="riso-pill text-[10px] bg-lilac text-lilac-ink"
-              >
-                {sweepStampLabel}
-              </span>
-            )}
-          </div>
-
-          <div class="pt-0.5">
+          <div>
             <div class="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               {dict.ration.safeTodayLabel}
             </div>
@@ -144,8 +199,19 @@ export function RationHeroCard() {
             </div>
           </div>
 
+          {isSurvival && (
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-sunbeam text-sunbeam-ink text-xs font-bold">
+              <Utensils class="w-3.5 h-3.5" strokeWidth={2.25} />
+              <span>
+                {s.privacyBlur ? '•••' : dict.ration.mealsLeftLabel(snap.mealsLeft)}
+              </span>
+            </div>
+          )}
+
           <p class="text-xs sm:text-[13px] font-medium text-ink-muted leading-snug">
-            {getDiagnosisCopy(snap.healthStatus, currentLang)}
+            {isSurvival
+              ? dict.ration.survivalMicrocopy
+              : getDiagnosisCopy(snap.healthStatus, currentLang)}
           </p>
         </div>
 
@@ -201,30 +267,18 @@ export function RationHeroCard() {
       {/* Perforated Ticket Divider + 3-Metric Rollover Strip */}
       <div class="riso-perforation pt-3.5" data-tour="rollover-strip">
         <div class="grid grid-cols-3 gap-2">
-          <div class="riso-well px-2.5 py-2 min-w-0">
-            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
-              {dict.ration.todayCap}
-            </div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
-              {formatRupiah(snap.todayAllowance, { privacy: s.privacyBlur })}
-            </div>
-          </div>
-          <div class="riso-well px-2.5 py-2 min-w-0">
-            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
-              {dict.ration.spentToday}
-            </div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
-              {formatRupiah(snap.spentToday, { privacy: s.privacyBlur })}
-            </div>
-          </div>
-          <div class="riso-well px-2.5 py-2 min-w-0">
-            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
-              {dict.ration.tomorrowEst}
-            </div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
-              {formatRupiah(snap.projectedTomorrowAllowance, { privacy: s.privacyBlur })}
-            </div>
-          </div>
+          <StatPill
+            label={dict.ration.todayCap}
+            value={formatRupiah(snap.todayAllowance, { privacy: s.privacyBlur })}
+          />
+          <StatPill
+            label={dict.ration.spentToday}
+            value={formatRupiah(snap.spentToday, { privacy: s.privacyBlur })}
+          />
+          <StatPill
+            label={dict.ration.tomorrowEst}
+            value={formatRupiah(snap.projectedTomorrowAllowance, { privacy: s.privacyBlur })}
+          />
         </div>
       </div>
 
