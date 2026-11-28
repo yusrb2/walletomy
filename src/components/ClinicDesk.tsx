@@ -28,7 +28,9 @@ import {
 } from '../lib/exportImport';
 import { impactLight, impactMedium, notifySuccess, notifyWarning } from '../lib/haptics';
 import { getDict, lang, setLang } from '../lib/i18n';
+import { CycleAutopsyCard } from './CycleAutopsyCard';
 import { openTour } from './InteractiveTour';
+import { QrSyncPanel } from './QrSyncPanel';
 import {
   completePaydayReset,
   cycles,
@@ -181,6 +183,8 @@ export function ClinicDesk() {
 
   return (
     <div class="space-y-4">
+      <CycleAutopsyCard />
+
       {/* Payday Reset Wizard Card */}
       <section class="riso-card bg-matcha/20 p-4 space-y-3">
         <div class="flex items-start justify-between gap-2 flex-wrap">
@@ -504,8 +508,30 @@ export function ClinicDesk() {
               class="w-20 bg-surface border border-border rounded-xl px-2.5 py-1 mono-num text-sm font-bold text-ink text-right shrink-0"
             />
           </label>
+
+          {/* Meal Cost Estimate */}
+          <label class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-ink">{dict.clinic.mealCostTitle}</div>
+              <div class="text-[11px] text-ink-muted">{dict.clinic.mealCostSub}</div>
+            </div>
+            <input
+              type="number"
+              min="5000"
+              step="1000"
+              inputMode="numeric"
+              value={String(s.mealCostEstimate ?? 15000)}
+              onInput={(e) => {
+                const raw = Math.trunc(Number((e.target as HTMLInputElement).value) || 15000);
+                void updateSettings({ mealCostEstimate: Math.max(5000, raw) });
+              }}
+              class="w-24 bg-surface border border-border rounded-xl px-2.5 py-1 mono-num text-sm font-bold text-ink text-right shrink-0"
+            />
+          </label>
         </div>
       </section>
+
+      <QrSyncPanel />
 
       {/* Local Data Ownership & Exports */}
       <section data-tour="data-portability" class="riso-card p-4 space-y-3">
