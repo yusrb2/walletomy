@@ -9,19 +9,29 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg', 'favicon-32x32.png', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'favicon-32x32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'Walletomy',
         short_name: 'Walletomy',
         description:
           'Surgical removal of impulse spending. Offline-first daily safe-to-spend & cash-rationing app.',
-        theme_color: '#FAF6F0',
-        background_color: '#FAF6F0',
+        theme_color: '#F2F4EF',
+        background_color: '#F2F4EF',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',
         scope: '/',
         icons: [
+          {
+            src: 'icon-192.png',
+            sizes: '192x192',
+            type: 'image/png',
+          },
+          {
+            src: 'icon-512.png',
+            sizes: '512x512',
+            type: 'image/png',
+          },
           {
             src: 'pwa-192x192.png',
             sizes: '192x192',
