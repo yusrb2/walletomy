@@ -14,7 +14,7 @@ export default defineConfig({
         name: 'Walletomy',
         short_name: 'Walletomy',
         description:
-          'Surgical removal of impulse spending. Offline-first daily safe-to-spend & cash-rationing app.',
+          'Walletomy v2.0.0 — Surgical removal of impulse spending. Offline-first daily safe-to-spend & cash-rationing app.',
         theme_color: '#F2F4EF',
         background_color: '#F2F4EF',
         display: 'standalone',
