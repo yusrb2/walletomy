@@ -40,7 +40,7 @@ jobs:
       - name: Sync Capacitor Android
         run: npx cap sync android
 
-      - name: Build APK (Signed Release if secrets exist, else Debug)
+      - name: Build Release APK
         shell: bash
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -52,18 +52,21 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > release.keystore
             export WALLETOMY_KEYSTORE_PATH="$PWD/release.keystore"
-            ./gradlew assembleRelease --no-daemon
-            cp app/build/outputs/apk/release/*.apk ../walletomy-release.apk
+          fi
+          ./gradlew assembleRelease --no-daemon
+          APK_SOURCE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+            cp "$APK_SOURCE" "../Walletomy-${TAG_NAME}.apk"
           else
-            ./gradlew assembleDebug --no-daemon
-            cp app/build/outputs/apk/debug/app-debug.apk ../walletomy-debug.apk
+            cp "$APK_SOURCE" "../Walletomy.apk"
           fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: walletomy-apk
-          path: walletomy-*.apk
+          path: Walletomy*.apk
 
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/')
@@ -71,8 +74,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
-          APK_FILE=$(ls walletomy-*.apk | head -n 1)
+          APK_FILE=$(ls Walletomy*.apk | head -n 1)
           gh release create "$TAG_NAME" "$APK_FILE" \
             --title "Walletomy $TAG_NAME" \
             --notes "Offline-first daily safe-to-spend & cash-rationing Android build ($TAG_NAME)." \
             || gh release upload "$TAG_NAME" "$APK_FILE" --clobber
+          gh release delete-asset "$TAG_NAME" walletomy-debug.apk --yes || true

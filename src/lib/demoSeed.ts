@@ -6,7 +6,7 @@ export function createDefaultStarterData(now: Date = new Date()): WalletomyDatas
   return {
     settings: {
       id: 'main',
-      monthlyIncome: 4_500_000,
+      monthlyIncome: 0,
       paydayDate: 1,
       workHoursPerMonth: 160,
       privacyBlur: false,
@@ -16,41 +16,8 @@ export function createDefaultStarterData(now: Date = new Date()): WalletomyDatas
       createdAt: ts,
     },
     transactions: [],
-    envelopes: [
-      {
-        id: 'env_rent',
-        name: 'Rent / Kos',
-        amount: 1_200_000,
-        kind: 'bill',
-        active: true,
-        createdAt: ts - 3000,
-      },
-      {
-        id: 'env_internet',
-        name: 'Internet & Data',
-        amount: 300_000,
-        kind: 'bill',
-        active: true,
-        createdAt: ts - 2000,
-      },
-      {
-        id: 'env_buffer',
-        name: 'Emergency Buffer',
-        amount: 400_000,
-        kind: 'sinking',
-        active: true,
-        createdAt: ts - 1000,
-      },
-    ],
-    jars: [
-      {
-        id: 'jar_emergency',
-        name: 'Apothecary Rainy Day',
-        targetAmount: 2_500_000,
-        currentAmount: 500_000,
-        createdAt: ts,
-      },
-    ],
+    envelopes: [],
+    jars: [],
     quarantine: [],
     cycles: [],
   };

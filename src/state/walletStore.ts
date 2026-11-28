@@ -155,11 +155,36 @@ function applyDataset(dataset: WalletomyDataset): void {
   }
 }
 
+function isUntouchedLegacyStarter(dataset: WalletomyDataset): boolean {
+  if (
+    dataset.transactions.length > 0 ||
+    dataset.quarantine.length > 0 ||
+    dataset.cycles.length > 0 ||
+    dataset.settings.demoMode ||
+    dataset.settings.monthlyIncome !== 4_500_000
+  ) {
+    return false;
+  }
+
+  const envMap = new Map(dataset.envelopes.map((e) => [e.id, e.amount]));
+  const jar = dataset.jars[0];
+  return (
+    dataset.envelopes.length === 3 &&
+    envMap.get('env_rent') === 1_200_000 &&
+    envMap.get('env_internet') === 300_000 &&
+    envMap.get('env_buffer') === 400_000 &&
+    dataset.jars.length === 1 &&
+    jar?.id === 'jar_emergency' &&
+    jar.currentAmount === 500_000 &&
+    jar.targetAmount === 2_500_000
+  );
+}
+
 export async function initStore(): Promise<void> {
   if (isHydrated.value) return;
   try {
     const existing = await loadAllData();
-    if (existing) {
+    if (existing && !isUntouchedLegacyStarter(existing)) {
       applyDataset(existing);
     } else {
       const starter = createDefaultStarterData();
