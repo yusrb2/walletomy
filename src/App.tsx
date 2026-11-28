@@ -1,6 +1,7 @@
-import { useEffect } from 'preact/hooks';
+import { useEffect, useRef } from 'preact/hooks';
 import { CircleHelp, Eye, EyeOff, Undo2 } from 'lucide-preact';
 import { ClinicDesk } from './components/ClinicDesk';
+import { hasCompletedTour, InteractiveTour, openTour } from './components/InteractiveTour';
 import { RationCharts } from './components/RationCharts';
 import { RationHeroCard } from './components/RationHeroCard';
 import { ReceiptRoll } from './components/ReceiptRoll';
@@ -24,9 +25,23 @@ import {
 } from './state/walletStore';
 
 export function App() {
+  const autoTriggeredTour = useRef(false);
+
   useEffect(() => {
     void initStore();
   }, []);
+
+  const hydrated = isHydrated.value;
+  useEffect(() => {
+    if (!hydrated || autoTriggeredTour.current) return;
+    autoTriggeredTour.current = true;
+    if (!hasCompletedTour()) {
+      const timer = window.setTimeout(() => {
+        openTour(0);
+      }, 280);
+      return () => window.clearTimeout(timer);
+    }
+  }, [hydrated]);
 
   const currentLang = lang.value;
   const dict = getDict(currentLang);
@@ -91,7 +106,7 @@ export function App() {
               type="button"
               onClick={() => {
                 void impactLight();
-                window.dispatchEvent(new CustomEvent('walletomy:open-tour'));
+                openTour(0);
               }}
               aria-label={dict.header.replayTourAria}
               title={dict.header.replayTourAria}
@@ -192,6 +207,8 @@ export function App() {
         }}
         quarantineCount={coolingCount}
       />
+
+      <InteractiveTour />
     </div>
   );
 }

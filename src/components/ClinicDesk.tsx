@@ -28,6 +28,7 @@ import {
 } from '../lib/exportImport';
 import { impactLight, impactMedium, notifySuccess, notifyWarning } from '../lib/haptics';
 import { getDict, lang, setLang } from '../lib/i18n';
+import { openTour } from './InteractiveTour';
 import {
   completePaydayReset,
   cycles,
@@ -414,7 +415,7 @@ export function ClinicDesk() {
               type="button"
               onClick={() => {
                 void impactLight();
-                window.dispatchEvent(new CustomEvent('walletomy:open-tour'));
+                openTour(0);
               }}
               class="riso-btn bg-sunbeam text-sunbeam-ink px-3 py-1.5 rounded-full text-xs font-bold shrink-0"
             >
