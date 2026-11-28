@@ -12,7 +12,7 @@ import {
   rationSnapshot,
   settings,
   type QuickRepeatPreset,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 import type { CategoryId } from '../types/walletomy';
 import { CategoryIcon } from './CategoryIcon';
 

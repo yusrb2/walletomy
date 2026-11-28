@@ -36,6 +36,7 @@ export interface RationSnapshot {
   netPool: number;
   spentBeforeToday: number;
   remainingPool: number;
+  baselineDailyAllowance: number;
   todayAllowance: number;
   expenseSpentToday: number;
   sweptToday: number;
@@ -44,6 +45,8 @@ export interface RationSnapshot {
   projectedTomorrowAllowance: number;
   progressRatio: number;
   healthStatus: RationHealthStatus;
+  survivalModeTriggered: boolean;
+  mealsLeft: number;
   diagnosisCopy: string;
   totalCycleSpent: number;
   totalCycleSwept: number;
@@ -90,6 +93,9 @@ export interface ImpulseSimulationResult {
   dailyRationDrop: number;
   currentDailyRation: number;
   projectedDailyRation: number;
+  daysOfFood: number;
+  largestEnvelopeName: string | null;
+  largestEnvelopePct: number;
   verdict: 'SURVIVAL APPROVED' | 'QUARANTINE 72H';
   reason: string;
 }
@@ -195,6 +201,7 @@ export function computeRationSnapshot(
     activeFixedBills -
     lockedSavings;
   const remainingPool = netPool - spentBeforeToday;
+  const baselineDailyAllowance = Math.max(0, Math.round(netPool / cycle.totalCycleDays));
   const todayAllowance = Math.max(
     0,
     Math.round(remainingPool / cycle.daysRemainingIncludingToday)
@@ -217,6 +224,14 @@ export function computeRationSnapshot(
     healthStatus = 'safe';
   }
 
+  const survivalModeTriggered =
+    netPool > 0 &&
+    ((cycle.daysRemainingIncludingToday <= 7 && todayAllowance < 30_000) ||
+      (baselineDailyAllowance > 0 && todayAllowance < baselineDailyAllowance * 0.4));
+
+  const mealUnit = Math.max(5_000, settings.mealCostEstimate || 15_000);
+  const mealsLeft = Math.max(0, Math.floor(Math.max(0, todayRemaining) / mealUnit));
+
   const progressRatio =
     todayAllowance <= 0
       ? spentToday > 0
@@ -233,6 +248,7 @@ export function computeRationSnapshot(
     netPool,
     spentBeforeToday,
     remainingPool,
+    baselineDailyAllowance,
     todayAllowance,
     expenseSpentToday,
     sweptToday,
@@ -241,6 +257,8 @@ export function computeRationSnapshot(
     projectedTomorrowAllowance,
     progressRatio,
     healthStatus,
+    survivalModeTriggered,
+    mealsLeft,
     diagnosisCopy: getCycleDiagnosisCopy(healthStatus),
     totalCycleSpent,
     totalCycleSwept,
@@ -288,7 +306,6 @@ export function computeDailyHistory(
   const result = new Map<string, DailyHistoryEntry>();
   let runningSpentBefore = 0;
 
-  // Include any cycle transactions dated slightly earlier than cycleStartKey before starting day replay
   for (const [dk, agg] of byDate.entries()) {
     if (dk < cycle.cycleStartKey) {
       runningSpentBefore += agg.expense + agg.sweep;
@@ -412,17 +429,34 @@ export function simulateImpulsePurchase(input: {
   price: number;
   snapshot: RationSnapshot;
   settings: AppSettings;
+  envelopes?: FixedEnvelope[];
 }): ImpulseSimulationResult {
   const cleanPrice = Math.max(0, Math.round(input.price));
   const safeHours = Math.max(1, input.settings.workHoursPerMonth || 160);
   const hourlyRate = Math.max(1, Math.round(input.settings.monthlyIncome / safeHours));
-  const workHoursCost = Number((cleanPrice / hourlyRate).toFixed(1));
+  const workHoursCost =
+    input.settings.monthlyIncome > 0 ? Number((cleanPrice / hourlyRate).toFixed(1)) : 0;
   const daysLeft = Math.max(1, input.snapshot.cycle.daysRemainingIncludingToday);
   const dailyRationDrop = Math.round(cleanPrice / daysLeft);
 
   const currentDailyRation = input.snapshot.todayAllowance;
-  const remainingPoolAfterToday = input.snapshot.remainingPool - input.snapshot.spentToday - cleanPrice;
+  const remainingPoolAfterToday =
+    input.snapshot.remainingPool - input.snapshot.spentToday - cleanPrice;
   const projectedDailyRation = Math.max(0, Math.round(remainingPoolAfterToday / daysLeft));
+
+  const foodBasis =
+    currentDailyRation > 0
+      ? currentDailyRation
+      : Math.max(5_000, input.settings.mealCostEstimate || 15_000);
+  const daysOfFood = Number((cleanPrice / foodBasis).toFixed(1));
+
+  const activeEnvelopes = (input.envelopes ?? []).filter((e) => e.active && e.amount > 0);
+  const sortedEnvelopes = [...activeEnvelopes].sort((a, b) => b.amount - a.amount);
+  const largestEnv = sortedEnvelopes[0] ?? null;
+  const largestEnvelopePct =
+    largestEnv && largestEnv.amount > 0
+      ? Math.round((cleanPrice / largestEnv.amount) * 100)
+      : 0;
 
   if (cleanPrice === 0) {
     return {
@@ -431,6 +465,9 @@ export function simulateImpulsePurchase(input: {
       dailyRationDrop: 0,
       currentDailyRation,
       projectedDailyRation: currentDailyRation,
+      daysOfFood: 0,
+      largestEnvelopeName: largestEnv?.name ?? null,
+      largestEnvelopePct: 0,
       verdict: 'SURVIVAL APPROVED',
       reason: 'Zero Rupiah incision. Wallet stays untouched.',
     };
@@ -447,6 +484,9 @@ export function simulateImpulsePurchase(input: {
       dailyRationDrop,
       currentDailyRation,
       projectedDailyRation,
+      daysOfFood,
+      largestEnvelopeName: largestEnv?.name ?? null,
+      largestEnvelopePct,
       verdict: 'SURVIVAL APPROVED',
       reason: 'Fits today’s remaining ration without amputating tomorrow.',
     };
@@ -458,6 +498,9 @@ export function simulateImpulsePurchase(input: {
     dailyRationDrop,
     currentDailyRation,
     projectedDailyRation,
+    daysOfFood,
+    largestEnvelopeName: largestEnv?.name ?? null,
+    largestEnvelopePct,
     verdict: 'QUARANTINE 72H',
     reason: '72-hour cooling ward. Let the urge die naturally.',
   };

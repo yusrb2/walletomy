@@ -11,7 +11,7 @@ import {
   settings,
   sevenDayAvgSurplus,
   upsertJar,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 
 const MILESTONES = [25, 50, 75, 100];
 

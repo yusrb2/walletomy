@@ -1,22 +1,32 @@
 import { computed, signal } from '@preact/signals';
 import {
+  computeCycleAutopsy,
+  computeLatteFactorStats,
+  computeSpendHeatmap,
+} from '../lib/analyticsEngine';
+import { generateId, parseLocalDateKey, toLocalDateKey } from '../lib/date';
+import {
   deleteEnvelopeById,
+  deleteGraveyardById,
   deleteJarById,
   deleteQuarantineById,
+  deleteRecurringRuleById,
   deleteTransactionById,
   loadAllData,
   putArchivedCycle,
   putEnvelope,
+  putGraveyardItem,
   putJar,
   putQuarantineItem,
+  putRecurringRule,
   putTransaction,
   replaceAllData,
   saveSettings,
 } from '../lib/db';
-import { generateId, toLocalDateKey } from '../lib/date';
 import { createDefaultStarterData, createRealisticDemoData } from '../lib/demoSeed';
 import { setHapticsEnabled } from '../lib/haptics';
 import { getDict, lang, setLang } from '../lib/i18n';
+import type { QrSyncPayload } from '../lib/qrSync';
 import {
   computeCategoryBreakdown,
   computeDailyHistory,
@@ -30,7 +40,10 @@ import type {
   CategoryId,
   EnvelopeKind,
   FixedEnvelope,
+  GraveyardItem,
   QuarantineItem,
+  RecurringFrequency,
+  RecurringRule,
   SavingsJar,
   TabId,
   Transaction,
@@ -43,11 +56,15 @@ const initialFallback = createDefaultStarterData();
 
 export const isHydrated = signal(false);
 export const activeTab = signal<TabId>('ration');
+export const selectedReceiptDate = signal<string | null>(null);
+
 export const settings = signal<AppSettings>(initialFallback.settings);
 export const transactions = signal<Transaction[]>(initialFallback.transactions);
 export const envelopes = signal<FixedEnvelope[]>(initialFallback.envelopes);
 export const jars = signal<SavingsJar[]>(initialFallback.jars);
 export const quarantine = signal<QuarantineItem[]>(initialFallback.quarantine);
+export const graveyard = signal<GraveyardItem[]>(initialFallback.graveyard);
+export const recurringRules = signal<RecurringRule[]>(initialFallback.recurringRules);
 export const cycles = signal<ArchivedCycle[]>(initialFallback.cycles);
 
 export interface UndoToastState {
@@ -61,6 +78,13 @@ export const statusNotice = signal<string | null>(null);
 export const rationSnapshot = computed(() =>
   computeRationSnapshot(settings.value, transactions.value, envelopes.value)
 );
+
+export const survivalModeActive = computed(() => {
+  const mode = settings.value.survivalModeOverride ?? 'auto';
+  if (mode === 'on') return true;
+  if (mode === 'off') return false;
+  return rationSnapshot.value.survivalModeTriggered;
+});
 
 export const dailyHistoryMap = computed(() =>
   computeDailyHistory(settings.value, transactions.value, envelopes.value)
@@ -76,6 +100,49 @@ export const sevenDayAvgSurplus = computed(() =>
 
 export const categoryBreakdown = computed(() =>
   computeCategoryBreakdown(transactions.value, settings.value.activeCycleId)
+);
+
+export const heatmapDays = computed(() =>
+  computeSpendHeatmap(
+    dailyHistoryMap.value,
+    rationSnapshot.value.cycle,
+    transactions.value,
+    settings.value.activeCycleId,
+    lang.value
+  )
+);
+
+export const latteFactorStats = computed(() =>
+  computeLatteFactorStats(
+    transactions.value,
+    settings.value.activeCycleId,
+    envelopes.value,
+    jars.value,
+    settings.value.mealCostEstimate
+  )
+);
+
+export const graveyardStats = computed(() => {
+  const items = graveyard.value;
+  const totalSaved = items.reduce((sum, g) => sum + g.price, 0);
+  const unconvertedTotal = items
+    .filter((g) => !g.convertedToJarId)
+    .reduce((sum, g) => sum + g.price, 0);
+  return {
+    count: items.length,
+    totalSaved,
+    unconvertedTotal,
+  };
+});
+
+export const cycleAutopsy = computed(() =>
+  computeCycleAutopsy(
+    rationSnapshot.value,
+    dailyHistoryMap.value,
+    graveyard.value,
+    latteFactorStats.value,
+    lang.value
+  )
 );
 
 export interface QuickRepeatPreset {
@@ -119,7 +186,8 @@ export const quickRepeatPresets = computed<QuickRepeatPreset[]>(() => {
   for (const fallback of dict.defaults.quickPresets) {
     if (ranked.length >= 3) break;
     const alreadyExists = ranked.some(
-      (item) => item.note.toLowerCase() === fallback.note.toLowerCase() && item.amount === fallback.amount
+      (item) =>
+        item.note.toLowerCase() === fallback.note.toLowerCase() && item.amount === fallback.amount
     );
     if (!alreadyExists) {
       ranked.push(fallback);
@@ -139,7 +207,7 @@ export function showNotice(msg: string): void {
   }
   noticeTimer = window.setTimeout(() => {
     statusNotice.value = null;
-  }, 3200);
+  }, 3400);
 }
 
 function applyDataset(dataset: WalletomyDataset): void {
@@ -148,6 +216,8 @@ function applyDataset(dataset: WalletomyDataset): void {
   envelopes.value = [...dataset.envelopes].sort((a, b) => a.createdAt - b.createdAt);
   jars.value = [...dataset.jars].sort((a, b) => a.createdAt - b.createdAt);
   quarantine.value = [...dataset.quarantine].sort((a, b) => b.createdAt - a.createdAt);
+  graveyard.value = [...dataset.graveyard].sort((a, b) => b.buriedAt - a.buriedAt);
+  recurringRules.value = [...dataset.recurringRules].sort((a, b) => a.createdAt - b.createdAt);
   cycles.value = [...dataset.cycles].sort((a, b) => b.archivedAt - a.archivedAt);
   setHapticsEnabled(dataset.settings.hapticsEnabled);
   if (dataset.settings.language === 'id' || dataset.settings.language === 'en') {
@@ -159,6 +229,8 @@ function isUntouchedLegacyStarter(dataset: WalletomyDataset): boolean {
   if (
     dataset.transactions.length > 0 ||
     dataset.quarantine.length > 0 ||
+    dataset.graveyard.length > 0 ||
+    dataset.recurringRules.length > 0 ||
     dataset.cycles.length > 0 ||
     dataset.settings.demoMode ||
     dataset.settings.monthlyIncome !== 4_500_000
@@ -180,12 +252,77 @@ function isUntouchedLegacyStarter(dataset: WalletomyDataset): boolean {
   );
 }
 
+function isRuleDueToday(rule: RecurringRule, todayKey: string): boolean {
+  if (!rule.active || rule.amount <= 0) return false;
+  if (rule.lastAppliedDateKey === todayKey) return false;
+
+  const { year, month, day } = parseLocalDateKey(todayKey);
+  const dow = new Date(year, month - 1, day).getDay(); // 0=Sun..6=Sat
+
+  switch (rule.frequency) {
+    case 'daily':
+      return true;
+    case 'weekdays':
+      return dow >= 1 && dow <= 5;
+    case 'mon_sat':
+      return dow >= 1 && dow <= 6;
+    case 'weekly':
+      return dow === (rule.dayOfWeek ?? 1);
+  }
+}
+
+export async function applyDueRecurringRules(now: Date = new Date()): Promise<number> {
+  const todayKey = toLocalDateKey(now);
+  let appliedCount = 0;
+
+  for (const rule of recurringRules.value) {
+    if (!isRuleDueToday(rule, todayKey)) continue;
+
+    await addTransaction({
+      type: 'expense',
+      amount: rule.amount,
+      category: rule.category,
+      note: `${rule.name} (Auto)`,
+      dateKey: todayKey,
+    });
+
+    const updatedRule: RecurringRule = { ...rule, lastAppliedDateKey: todayKey };
+    recurringRules.value = recurringRules.value.map((r) => (r.id === rule.id ? updatedRule : r));
+    await putRecurringRule(updatedRule);
+    appliedCount += 1;
+  }
+
+  if (appliedCount > 0) {
+    showNotice(getDict().notices.recurringApplied(appliedCount));
+  }
+  return appliedCount;
+}
+
 export async function initStore(): Promise<void> {
   if (isHydrated.value) return;
   try {
     const existing = await loadAllData();
     if (existing && !isUntouchedLegacyStarter(existing)) {
+      // Gracefully migrate legacy discarded quarantine items into graveyard once
+      if (existing.graveyard.length === 0) {
+        const legacyDiscarded = existing.quarantine.filter((q) => q.status === 'discarded');
+        if (legacyDiscarded.length > 0) {
+          const migrated: GraveyardItem[] = legacyDiscarded.map((q) => ({
+            id: `grave_${q.id}`,
+            name: q.name,
+            price: q.price,
+            workHoursCost: q.workHoursCost,
+            dailyImpact: q.dailyImpact,
+            buriedAt: q.resolvedAt ?? q.createdAt,
+          }));
+          for (const g of migrated) {
+            await putGraveyardItem(g);
+          }
+          existing.graveyard = migrated;
+        }
+      }
       applyDataset(existing);
+      await applyDueRecurringRules();
     } else {
       const starter = createDefaultStarterData();
       await replaceAllData(starter);
@@ -254,7 +391,6 @@ export async function removeTransaction(id: string): Promise<void> {
   transactions.value = transactions.value.filter((t) => t.id !== id);
   await deleteTransactionById(id);
 
-  // Reverse jar deposit if removing a sweep transaction
   if (target.type === 'sweep' && target.jarId) {
     const jar = jars.value.find((j) => j.id === target.jarId);
     if (jar) {
@@ -445,21 +581,112 @@ export async function purchaseQuarantinedItem(id: string): Promise<void> {
   });
 }
 
-export async function discardQuarantinedItem(id: string): Promise<void> {
+/**
+ * Discards an item from 72h Quarantine and logs it into the persistent Impulse Graveyard.
+ */
+export async function buryQuarantinedItem(id: string): Promise<GraveyardItem | null> {
   const item = quarantine.value.find((q) => q.id === id);
-  if (!item) return;
+  if (!item) return null;
+
+  const now = Date.now();
   const updated: QuarantineItem = {
     ...item,
     status: 'discarded',
-    resolvedAt: Date.now(),
+    resolvedAt: now,
   };
   quarantine.value = quarantine.value.map((q) => (q.id === id ? updated : q));
   await putQuarantineItem(updated);
+
+  const buried: GraveyardItem = {
+    id: generateId('grave'),
+    name: item.name,
+    price: item.price,
+    workHoursCost: item.workHoursCost,
+    dailyImpact: item.dailyImpact,
+    buriedAt: now,
+  };
+  graveyard.value = [buried, ...graveyard.value];
+  await putGraveyardItem(buried);
+  return buried;
+}
+
+export const discardQuarantinedItem = buryQuarantinedItem;
+
+export async function convertGraveyardToJar(jarId: string): Promise<number> {
+  const jar = jars.value.find((j) => j.id === jarId);
+  if (!jar) return 0;
+
+  const pending = graveyard.value.filter((g) => !g.convertedToJarId);
+  const total = pending.reduce((sum, g) => sum + g.price, 0);
+  if (total <= 0) return 0;
+
+  await depositToJar(jarId, total);
+
+  const now = Date.now();
+  const updatedList = graveyard.value.map((g) =>
+    !g.convertedToJarId ? { ...g, convertedToJarId: jarId, convertedAt: now } : g
+  );
+  graveyard.value = updatedList;
+  for (const item of updatedList) {
+    if (item.convertedAt === now) {
+      await putGraveyardItem(item);
+    }
+  }
+  return total;
+}
+
+export async function removeGraveyardItem(id: string): Promise<void> {
+  graveyard.value = graveyard.value.filter((g) => g.id !== id);
+  await deleteGraveyardById(id);
 }
 
 export async function removeQuarantineItem(id: string): Promise<void> {
   quarantine.value = quarantine.value.filter((q) => q.id !== id);
   await deleteQuarantineById(id);
+}
+
+export async function upsertRecurringRule(input: {
+  id?: string;
+  name: string;
+  amount: number;
+  category: CategoryId;
+  frequency: RecurringFrequency;
+  dayOfWeek?: number;
+  active?: boolean;
+}): Promise<RecurringRule> {
+  const existing = input.id ? recurringRules.value.find((r) => r.id === input.id) : undefined;
+  const rule: RecurringRule = {
+    id: existing?.id ?? generateId('rec'),
+    name: input.name.trim() || 'Recurring Burn',
+    amount: Math.max(0, Math.round(input.amount)),
+    category: input.category,
+    frequency: input.frequency,
+    dayOfWeek: input.frequency === 'weekly' ? input.dayOfWeek ?? 1 : undefined,
+    active: input.active ?? existing?.active ?? true,
+    lastAppliedDateKey: existing?.lastAppliedDateKey,
+    createdAt: existing?.createdAt ?? Date.now(),
+  };
+
+  if (existing) {
+    recurringRules.value = recurringRules.value.map((r) => (r.id === rule.id ? rule : r));
+  } else {
+    recurringRules.value = [...recurringRules.value, rule];
+  }
+  await putRecurringRule(rule);
+  return rule;
+}
+
+export async function toggleRecurringRule(id: string): Promise<void> {
+  const existing = recurringRules.value.find((r) => r.id === id);
+  if (!existing) return;
+  const updated: RecurringRule = { ...existing, active: !existing.active };
+  recurringRules.value = recurringRules.value.map((r) => (r.id === id ? updated : r));
+  await putRecurringRule(updated);
+}
+
+export async function removeRecurringRule(id: string): Promise<void> {
+  recurringRules.value = recurringRules.value.filter((r) => r.id !== id);
+  await deleteRecurringRuleById(id);
 }
 
 export async function completePaydayReset(input: {
@@ -495,6 +722,61 @@ export async function completePaydayReset(input: {
   await updateSettings({ activeCycleId: nextCycleId });
 }
 
+export async function applyQrSyncPayload(payload: QrSyncPayload): Promise<void> {
+  const now = Date.now();
+  const nextSettings: AppSettings = {
+    ...settings.value,
+    monthlyIncome: Math.max(0, Math.round(payload.s.m)),
+    paydayDate: Math.min(31, Math.max(1, Math.trunc(payload.s.p || 1))),
+    workHoursPerMonth: Math.min(400, Math.max(1, Math.trunc(payload.s.w || 160))),
+    language: payload.s.l ?? settings.value.language,
+    mealCostEstimate: payload.s.mc ?? settings.value.mealCostEstimate,
+  };
+
+  const nextEnvelopes: FixedEnvelope[] = payload.e.map((e, idx) => ({
+    id: generateId('env'),
+    name: e.n,
+    amount: Math.max(0, Math.round(e.a)),
+    kind: e.k,
+    active: e.on,
+    createdAt: now + idx,
+  }));
+
+  const nextJars: SavingsJar[] = payload.j.map((j, idx) => ({
+    id: generateId('jar'),
+    name: j.n,
+    targetAmount: Math.max(1000, Math.round(j.t)),
+    currentAmount: Math.max(0, Math.round(j.c)),
+    createdAt: now + idx,
+  }));
+
+  const nextRules: RecurringRule[] = payload.r.map((r, idx) => ({
+    id: generateId('rec'),
+    name: r.n,
+    amount: Math.max(0, Math.round(r.a)),
+    category: r.cat,
+    frequency: r.f,
+    dayOfWeek: r.d,
+    active: r.on,
+    createdAt: now + idx,
+  }));
+
+  const dataset: WalletomyDataset = {
+    settings: nextSettings,
+    transactions: transactions.value,
+    envelopes: nextEnvelopes,
+    jars: nextJars,
+    quarantine: quarantine.value,
+    graveyard: graveyard.value,
+    recurringRules: nextRules,
+    cycles: cycles.value,
+  };
+
+  await replaceAllData(dataset);
+  applyDataset(dataset);
+  showNotice(getDict().notices.qrImported);
+}
+
 export async function toggleDemoData(): Promise<boolean> {
   const enableDemo = !settings.value.demoMode;
   const nextDataset = enableDemo ? createRealisticDemoData() : createDefaultStarterData();
@@ -518,6 +800,8 @@ export async function importBackupJson(backup: WalletomyBackup): Promise<void> {
     envelopes: backup.envelopes,
     jars: backup.jars,
     quarantine: backup.quarantine,
+    graveyard: backup.graveyard ?? [],
+    recurringRules: backup.recurringRules ?? [],
     cycles: backup.cycles,
   };
   await replaceAllData(normalized);

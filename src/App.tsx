@@ -22,7 +22,7 @@ import {
   statusNotice,
   undoToast,
   updateSettings,
-} from './state/walletStore';
+} from './store/walletomyStore';
 
 export function App() {
   const autoTriggeredTour = useRef(false);

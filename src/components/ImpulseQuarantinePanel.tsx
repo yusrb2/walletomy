@@ -17,7 +17,7 @@ import {
   removeQuarantineItem,
   settings,
   showNotice,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 
 export function ImpulseQuarantinePanel() {
   const dict = getDict(lang.value);

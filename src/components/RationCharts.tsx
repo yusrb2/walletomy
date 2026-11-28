@@ -6,7 +6,7 @@ import {
   categoryBreakdown,
   settings,
   sevenDaySeries,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 import { CategoryIcon } from './CategoryIcon';
 
 export function RationCharts() {

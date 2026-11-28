@@ -8,6 +8,10 @@ export type EnvelopeKind = 'bill' | 'sinking';
 
 export type QuarantineStatus = 'cooling' | 'purchased' | 'discarded';
 
+export type SurvivalModeOverride = 'auto' | 'on' | 'off';
+
+export type RecurringFrequency = 'daily' | 'weekdays' | 'mon_sat' | 'weekly';
+
 export interface Transaction {
   id: string;
   cycleId: string;
@@ -49,6 +53,29 @@ export interface QuarantineItem {
   resolvedAt?: number;
 }
 
+export interface GraveyardItem {
+  id: string;
+  name: string;
+  price: number;
+  workHoursCost: number;
+  dailyImpact: number;
+  buriedAt: number;
+  convertedToJarId?: string;
+  convertedAt?: number;
+}
+
+export interface RecurringRule {
+  id: string;
+  name: string;
+  amount: number;
+  category: CategoryId;
+  frequency: RecurringFrequency;
+  dayOfWeek?: number; // 0 = Sun .. 6 = Sat (used when frequency === 'weekly')
+  active: boolean;
+  lastAppliedDateKey?: string;
+  createdAt: number;
+}
+
 export interface ArchivedCycle {
   id: string;
   label: string;
@@ -76,6 +103,8 @@ export interface AppSettings {
   activeCycleId: string;
   demoMode: boolean;
   language?: 'id' | 'en';
+  survivalModeOverride?: SurvivalModeOverride;
+  mealCostEstimate?: number;
   createdAt: number;
 }
 
@@ -85,11 +114,21 @@ export interface WalletomyDataset {
   envelopes: FixedEnvelope[];
   jars: SavingsJar[];
   quarantine: QuarantineItem[];
+  graveyard: GraveyardItem[];
+  recurringRules: RecurringRule[];
   cycles: ArchivedCycle[];
 }
 
-export interface WalletomyBackup extends WalletomyDataset {
+export interface WalletomyBackup {
   app: 'walletomy';
-  schemaVersion: 1;
+  schemaVersion: 1 | 2;
   exportedAt: string;
+  settings: AppSettings;
+  transactions: Transaction[];
+  envelopes: FixedEnvelope[];
+  jars: SavingsJar[];
+  quarantine: QuarantineItem[];
+  graveyard?: GraveyardItem[];
+  recurringRules?: RecurringRule[];
+  cycles: ArchivedCycle[];
 }

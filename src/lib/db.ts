@@ -3,7 +3,9 @@ import type {
   AppSettings,
   ArchivedCycle,
   FixedEnvelope,
+  GraveyardItem,
   QuarantineItem,
+  RecurringRule,
   SavingsJar,
   Transaction,
   WalletomyDataset,
@@ -34,6 +36,14 @@ interface WalletomyDBSchema extends DBSchema {
     key: string;
     value: QuarantineItem;
   };
+  graveyard: {
+    key: string;
+    value: GraveyardItem;
+  };
+  recurringRules: {
+    key: string;
+    value: RecurringRule;
+  };
   cycles: {
     key: string;
     value: ArchivedCycle;
@@ -41,7 +51,7 @@ interface WalletomyDBSchema extends DBSchema {
 }
 
 const DB_NAME = 'walletomy-db';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<WalletomyDBSchema>> | null = null;
 
@@ -66,6 +76,12 @@ function getDb(): Promise<IDBPDatabase<WalletomyDBSchema>> {
         if (!db.objectStoreNames.contains('quarantine')) {
           db.createObjectStore('quarantine', { keyPath: 'id' });
         }
+        if (!db.objectStoreNames.contains('graveyard')) {
+          db.createObjectStore('graveyard', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('recurringRules')) {
+          db.createObjectStore('recurringRules', { keyPath: 'id' });
+        }
         if (!db.objectStoreNames.contains('cycles')) {
           db.createObjectStore('cycles', { keyPath: 'id' });
         }
@@ -81,19 +97,24 @@ export async function loadAllData(): Promise<WalletomyDataset | null> {
   if (!settings) {
     return null;
   }
-  const [transactions, envelopes, jars, quarantine, cycles] = await Promise.all([
-    db.getAll('transactions'),
-    db.getAll('envelopes'),
-    db.getAll('jars'),
-    db.getAll('quarantine'),
-    db.getAll('cycles'),
-  ]);
+  const [transactions, envelopes, jars, quarantine, graveyard, recurringRules, cycles] =
+    await Promise.all([
+      db.getAll('transactions'),
+      db.getAll('envelopes'),
+      db.getAll('jars'),
+      db.getAll('quarantine'),
+      db.getAll('graveyard'),
+      db.getAll('recurringRules'),
+      db.getAll('cycles'),
+    ]);
   return {
     settings,
     transactions: transactions.sort((a, b) => b.timestamp - a.timestamp),
     envelopes: envelopes.sort((a, b) => a.createdAt - b.createdAt),
     jars: jars.sort((a, b) => a.createdAt - b.createdAt),
     quarantine: quarantine.sort((a, b) => b.createdAt - a.createdAt),
+    graveyard: graveyard.sort((a, b) => b.buriedAt - a.buriedAt),
+    recurringRules: recurringRules.sort((a, b) => a.createdAt - b.createdAt),
     cycles: cycles.sort((a, b) => b.archivedAt - a.archivedAt),
   };
 }
@@ -101,7 +122,16 @@ export async function loadAllData(): Promise<WalletomyDataset | null> {
 export async function replaceAllData(dataset: WalletomyDataset): Promise<void> {
   const db = await getDb();
   const tx = db.transaction(
-    ['settings', 'transactions', 'envelopes', 'jars', 'quarantine', 'cycles'],
+    [
+      'settings',
+      'transactions',
+      'envelopes',
+      'jars',
+      'quarantine',
+      'graveyard',
+      'recurringRules',
+      'cycles',
+    ],
     'readwrite'
   );
   await Promise.all([
@@ -110,6 +140,8 @@ export async function replaceAllData(dataset: WalletomyDataset): Promise<void> {
     tx.objectStore('envelopes').clear(),
     tx.objectStore('jars').clear(),
     tx.objectStore('quarantine').clear(),
+    tx.objectStore('graveyard').clear(),
+    tx.objectStore('recurringRules').clear(),
     tx.objectStore('cycles').clear(),
   ]);
 
@@ -125,6 +157,12 @@ export async function replaceAllData(dataset: WalletomyDataset): Promise<void> {
   }
   for (const q of dataset.quarantine) {
     await tx.objectStore('quarantine').put(q);
+  }
+  for (const g of dataset.graveyard) {
+    await tx.objectStore('graveyard').put(g);
+  }
+  for (const rule of dataset.recurringRules) {
+    await tx.objectStore('recurringRules').put(rule);
   }
   for (const c of dataset.cycles) {
     await tx.objectStore('cycles').put(c);
@@ -175,6 +213,26 @@ export async function putQuarantineItem(item: QuarantineItem): Promise<void> {
 export async function deleteQuarantineById(id: string): Promise<void> {
   const db = await getDb();
   await db.delete('quarantine', id);
+}
+
+export async function putGraveyardItem(item: GraveyardItem): Promise<void> {
+  const db = await getDb();
+  await db.put('graveyard', item);
+}
+
+export async function deleteGraveyardById(id: string): Promise<void> {
+  const db = await getDb();
+  await db.delete('graveyard', id);
+}
+
+export async function putRecurringRule(rule: RecurringRule): Promise<void> {
+  const db = await getDb();
+  await db.put('recurringRules', rule);
+}
+
+export async function deleteRecurringRuleById(id: string): Promise<void> {
+  const db = await getDb();
+  await db.delete('recurringRules', id);
 }
 
 export async function putArchivedCycle(cycle: ArchivedCycle): Promise<void> {

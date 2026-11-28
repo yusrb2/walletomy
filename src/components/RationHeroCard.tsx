@@ -14,7 +14,7 @@ import {
   settings,
   sweepLeftoverToJar,
   transactions,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 
 const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 

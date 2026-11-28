@@ -33,17 +33,19 @@ import {
   completePaydayReset,
   cycles,
   envelopes,
+  graveyard,
   importBackupJson,
   jars,
   quarantine,
   rationSnapshot,
+  recurringRules,
   resetAllBlank,
   settings,
   showNotice,
   toggleDemoData,
   transactions,
   updateSettings,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 
 const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
@@ -144,6 +146,8 @@ export function ClinicDesk() {
       envelopes: envelopes.value,
       jars: jarList,
       quarantine: quarantine.value,
+      graveyard: graveyard.value,
+      recurringRules: recurringRules.value,
       cycles: cycleList,
     });
     const filename = `walletomy-backup-${snap.cycle.todayKey}.json`;

@@ -13,7 +13,7 @@ import {
   settings,
   transactions,
   updateTransaction,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 import type { CategoryId, Transaction } from '../types/walletomy';
 import { CategoryIcon } from './CategoryIcon';
 

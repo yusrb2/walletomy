@@ -13,7 +13,7 @@ import {
   toggleEnvelope,
   updateSettings,
   upsertEnvelope,
-} from '../state/walletStore';
+} from '../store/walletomyStore';
 import type { EnvelopeKind, FixedEnvelope } from '../types/walletomy';
 
 export function EnvelopesPanel() {

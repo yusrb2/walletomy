@@ -6,7 +6,7 @@ import { ArrowLeft, ArrowRight, Sparkles, X } from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { impactLight, notifySuccess } from '../lib/haptics';
 import { getDict, lang } from '../lib/i18n';
-import { activeTab } from '../state/walletStore';
+import { activeTab } from '../store/walletomyStore';
 import type { TabId } from '../types/walletomy';
 
 const TOUR_STORAGE_KEY = 'walletomy-tour-v2-done';
