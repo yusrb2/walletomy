@@ -1,6 +1,15 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { Clock, Lock, ShieldAlert, ShoppingBag, Trash2 } from 'lucide-preact';
+import {
+  ArrowRightCircle,
+  Clock,
+  Lock,
+  ShieldAlert,
+  ShoppingBag,
+  Skull,
+  Trash2,
+} from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { formatRupiah } from '../lib/currency';
 import { formatCountdownHMS } from '../lib/date';
@@ -10,29 +19,41 @@ import { simulateImpulsePurchase } from '../lib/rationEngine';
 import {
   addTransaction,
   admitToQuarantine,
-  discardQuarantinedItem,
+  buryQuarantinedItem,
+  convertGraveyardToJar,
+  envelopes,
+  graveyard,
+  graveyardStats,
+  jars,
   purchaseQuarantinedItem,
   quarantine,
   rationSnapshot,
-  removeQuarantineItem,
+  removeGraveyardItem,
   settings,
   showNotice,
 } from '../store/walletomyStore';
+import { ModalSheet } from './ui/ModalSheet';
+import { StatPill } from './ui/StatPill';
+
+const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
 export function ImpulseQuarantinePanel() {
   const dict = getDict(lang.value);
   const s = settings.value;
   const snap = rationSnapshot.value;
   const items = quarantine.value;
+  const envList = envelopes.value;
+  const jarList = jars.value;
+  const buriedItems = graveyard.value;
+  const gStats = graveyardStats.value;
 
   const [itemName, setItemName] = useState('');
   const [itemPriceRaw, setItemPriceRaw] = useState('');
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [jarPickerOpen, setJarPickerOpen] = useState(false);
   const verdictRef = useRef<HTMLDivElement | null>(null);
 
   const coolingItems = items.filter((q) => q.status === 'cooling');
-  const discardedItems = items.filter((q) => q.status === 'discarded');
-  const savedTotal = discardedItems.reduce((sum, q) => sum + q.price, 0);
 
   useEffect(() => {
     if (coolingItems.length === 0) return;
@@ -47,6 +68,7 @@ export function ImpulseQuarantinePanel() {
     price: parsedPrice,
     snapshot: snap,
     settings: s,
+    envelopes: envList,
   });
 
   useEffect(() => {
@@ -88,6 +110,27 @@ export function ImpulseQuarantinePanel() {
     setItemPriceRaw('');
   };
 
+  const handleConvertToJar = async (jarId: string, jarName: string) => {
+    const converted = await convertGraveyardToJar(jarId);
+    setJarPickerOpen(false);
+    if (converted > 0) {
+      void notifySuccess();
+      confetti({
+        particleCount: 55,
+        spread: 65,
+        origin: { y: 0.45 },
+        colors: RISO_CONFETTI,
+        disableForReducedMotion: true,
+      });
+      showNotice(
+        dict.notices.convertedToJar(
+          formatRupiah(converted, { privacy: s.privacyBlur }),
+          jarName
+        )
+      );
+    }
+  };
+
   const localizedReason =
     sim.price === 0
       ? dict.quarantine.reasonZero
@@ -97,7 +140,7 @@ export function ImpulseQuarantinePanel() {
 
   return (
     <section id="vaults-quarantine" class="space-y-3.5">
-      {/* Should I Buy This? Simulator */}
+      {/* Should I Buy This? Simulator + Opportunity Cost Lens */}
       <div class="riso-card bg-porcelain/25 p-4 space-y-3">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div>
@@ -115,7 +158,7 @@ export function ImpulseQuarantinePanel() {
               {dict.quarantine.urgesSurvived}
             </div>
             <div class="mono-num text-xs font-bold text-matcha-ink">
-              {discardedItems.length} · {formatRupiah(savedTotal, { privacy: s.privacyBlur })}
+              {gStats.count} · {formatRupiah(gStats.totalSaved, { privacy: s.privacyBlur })}
             </div>
           </div>
         </div>
@@ -157,32 +200,34 @@ export function ImpulseQuarantinePanel() {
               <span class="text-xs font-semibold text-ink-muted">{localizedReason}</span>
             </div>
 
+            {/* Opportunity Cost Lens: 4-cell grid */}
             <div class="grid grid-cols-2 gap-2 text-xs">
-              <div class="riso-well p-2.5">
-                <div class="text-[10px] font-bold uppercase text-ink-muted">
-                  {dict.quarantine.dailyDropLabel(snap.cycle.daysRemainingIncludingToday)}
-                </div>
-                <div class="mono-num text-sm font-bold text-terracotta-ink mt-0.5">
-                  -{formatRupiah(sim.dailyRationDrop, { privacy: s.privacyBlur })}
-                  {dict.quarantine.perDay}
-                </div>
-                <div class="mono-num text-[11px] text-ink-muted">
-                  {formatRupiah(sim.currentDailyRation, { privacy: s.privacyBlur })} -&gt;{' '}
-                  {formatRupiah(sim.projectedDailyRation, { privacy: s.privacyBlur })}
-                </div>
-              </div>
-
-              <div class="riso-well p-2.5">
-                <div class="text-[10px] font-bold uppercase text-ink-muted">
-                  {dict.quarantine.workHoursLabel}
-                </div>
-                <div class="mono-num text-sm font-bold text-ink mt-0.5">
-                  {sim.workHoursCost} {dict.quarantine.workHoursUnit}
-                </div>
-                <div class="text-[11px] text-ink-muted">
-                  {dict.quarantine.basedOnHours(s.workHoursPerMonth)}
-                </div>
-              </div>
+              <StatPill
+                label={dict.quarantine.dailyDropLabel(snap.cycle.daysRemainingIncludingToday)}
+                value={`-${formatRupiah(sim.dailyRationDrop, { privacy: s.privacyBlur })}${dict.quarantine.perDay}`}
+                subValue={`${formatRupiah(sim.currentDailyRation, { privacy: s.privacyBlur })} -> ${formatRupiah(sim.projectedDailyRation, { privacy: s.privacyBlur })}`}
+                tone="terracotta"
+              />
+              <StatPill
+                label={dict.quarantine.workHoursLabel}
+                value={`${sim.workHoursCost} ${dict.quarantine.workHoursUnit}`}
+                subValue={dict.quarantine.basedOnHours(s.workHoursPerMonth)}
+                tone="neutral"
+              />
+              <StatPill
+                label={dict.quarantine.daysOfFoodLabel}
+                value={dict.quarantine.daysOfFoodVal(sim.daysOfFood)}
+                tone="sunbeam"
+              />
+              <StatPill
+                label={
+                  sim.largestEnvelopeName
+                    ? dict.quarantine.envelopePctLabel(sim.largestEnvelopeName)
+                    : dict.quarantine.noEnvelopeBaseline
+                }
+                value={sim.largestEnvelopeName ? `${sim.largestEnvelopePct}%` : '-'}
+                tone="lilac"
+              />
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -267,7 +312,10 @@ export function ImpulseQuarantinePanel() {
 
                   <div class="h-2.5 w-full rounded-full bg-surface border border-border overflow-hidden">
                     <div
-                      class={cn('h-full transition-all duration-500', unlocked ? 'bg-matcha' : 'bg-porcelain')}
+                      class={cn(
+                        'h-full transition-all duration-500',
+                        unlocked ? 'bg-matcha' : 'bg-porcelain'
+                      )}
                       style={{ width: `${elapsedPct}%` }}
                     />
                   </div>
@@ -304,7 +352,7 @@ export function ImpulseQuarantinePanel() {
                       type="button"
                       onClick={() => {
                         void notifySuccess();
-                        void discardQuarantinedItem(item.id);
+                        void buryQuarantinedItem(item.id);
                         showNotice(dict.notices.survivedUrge(item.name));
                       }}
                       class="riso-btn bg-matcha text-matcha-ink py-2 px-2.5 rounded-xl text-xs font-bold"
@@ -317,57 +365,123 @@ export function ImpulseQuarantinePanel() {
             })}
           </div>
         )}
+      </div>
 
-        {/* Recently Resolved History */}
-        {items.filter((q) => q.status !== 'cooling').length > 0 && (
-          <div class="pt-2.5 border-t border-dashed border-border space-y-1.5">
-            <div class="text-[11px] font-bold uppercase text-ink-muted">
-              {dict.quarantine.resolvedTitle}
+      {/* Impulse Graveyard ("Kuburan Barang Batal Beli") */}
+      <div data-tour="impulse-graveyard" class="riso-card bg-lilac/20 p-4 space-y-3">
+        <div class="flex items-start justify-between gap-2 flex-wrap">
+          <div>
+            <span class="riso-pill text-[10px] bg-lilac text-lilac-ink">
+              <Skull class="w-3 h-3" strokeWidth={2.25} />
+              <span>{dict.quarantine.graveyardBadge}</span>
+            </span>
+            <h3 class="font-display text-base font-bold text-ink mt-1.5">
+              {dict.quarantine.graveyardTitle}
+            </h3>
+          </div>
+          <div class="bg-surface border border-border rounded-2xl px-3 py-1.5 text-right">
+            <div class="text-[10px] font-bold uppercase text-ink-muted">
+              {dict.quarantine.graveyardHeroLabel}
             </div>
-            {items
-              .filter((q) => q.status !== 'cooling')
-              .slice(0, 4)
-              .map((done) => (
+            <div class="mono-num text-sm font-bold text-matcha-ink">
+              {formatRupiah(gStats.totalSaved, { privacy: s.privacyBlur })}
+            </div>
+          </div>
+        </div>
+
+        {gStats.unconvertedTotal > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              void impactLight();
+              if (jarList.length === 0) {
+                showNotice(dict.quarantine.needJarFirst);
+              } else if (jarList.length === 1) {
+                void handleConvertToJar(jarList[0].id, jarList[0].name);
+              } else {
+                setJarPickerOpen(true);
+              }
+            }}
+            class="riso-btn w-full bg-matcha text-matcha-ink py-2.5 px-3.5 rounded-2xl text-xs font-bold flex items-center justify-between gap-2"
+          >
+            <span class="flex items-center gap-1.5">
+              <ArrowRightCircle class="w-4 h-4 shrink-0" strokeWidth={2.25} />
+              <span>{dict.quarantine.convertToJarBtn}</span>
+            </span>
+            <span class="mono-num font-bold shrink-0">
+              {formatRupiah(gStats.unconvertedTotal, { privacy: s.privacyBlur })}
+            </span>
+          </button>
+        )}
+
+        {buriedItems.length === 0 ? (
+          <p class="text-xs text-ink-muted">{dict.quarantine.graveyardEmpty}</p>
+        ) : (
+          <div class="space-y-1.5">
+            {buriedItems.slice(0, 6).map((item) => {
+              const targetJar = item.convertedToJarId
+                ? jarList.find((j) => j.id === item.convertedToJarId)
+                : undefined;
+              return (
                 <div
-                  key={done.id}
-                  class="flex items-center justify-between gap-2 text-xs riso-well px-3 py-2"
+                  key={item.id}
+                  class="flex items-center justify-between gap-2 bg-surface border border-border rounded-2xl px-3 py-2 text-xs"
                 >
-                  <div class="min-w-0 flex items-center gap-2">
-                    <span
-                      class={cn(
-                        'px-2 py-0.5 rounded-full text-[10px] font-mono font-bold shrink-0',
-                        done.status === 'discarded'
-                          ? 'bg-matcha text-matcha-ink'
-                          : 'bg-sunbeam text-sunbeam-ink'
-                      )}
-                    >
-                      {done.status === 'discarded'
-                        ? dict.quarantine.statusDiscarded
-                        : dict.quarantine.statusBought}
-                    </span>
-                    <span class="font-semibold text-ink truncate">{done.name}</span>
+                  <div class="min-w-0 flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-ink truncate">{item.name}</span>
+                    {targetJar && (
+                      <span class="px-2 py-0.5 rounded-full bg-matcha text-matcha-ink text-[10px] font-bold">
+                        {dict.quarantine.convertedBadge(targetJar.name)}
+                      </span>
+                    )}
                   </div>
                   <div class="flex items-center gap-2 shrink-0">
-                    <span class="mono-num font-bold text-ink-muted">
-                      {formatRupiah(done.price, { privacy: s.privacyBlur })}
+                    <span class="mono-num font-bold text-matcha-ink">
+                      {formatRupiah(item.price, { privacy: s.privacyBlur })}
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         void impactLight();
-                        void removeQuarantineItem(done.id);
+                        void removeGraveyardItem(item.id);
                       }}
-                      aria-label={`Remove ${done.name} history`}
+                      aria-label={`Remove ${item.name}`}
                       class="text-ink-muted hover:text-terracotta-ink cursor-pointer"
                     >
                       <Trash2 class="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
-              ))}
+              );
+            })}
           </div>
         )}
       </div>
+
+      {/* Jar Picker Modal for Converting Graveyard Cash */}
+      <ModalSheet
+        open={jarPickerOpen}
+        onClose={() => setJarPickerOpen(false)}
+        badge={dict.quarantine.graveyardBadge}
+        badgeClass="bg-lilac text-lilac-ink"
+        title={dict.quarantine.chooseJarTitle}
+      >
+        <div class="space-y-2">
+          {jarList.map((jar) => (
+            <button
+              key={jar.id}
+              type="button"
+              onClick={() => void handleConvertToJar(jar.id, jar.name)}
+              class="riso-btn w-full bg-surface-soft border border-border hover:border-ink/30 rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-bold text-ink"
+            >
+              <span>{jar.name}</span>
+              <span class="mono-num text-matcha-ink">
+                +{formatRupiah(gStats.unconvertedTotal, { privacy: s.privacyBlur })}
+              </span>
+            </button>
+          ))}
+        </div>
+      </ModalSheet>
     </section>
   );
 }
