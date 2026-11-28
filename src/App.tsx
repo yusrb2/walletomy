@@ -2,9 +2,11 @@ import { useEffect, useRef } from 'preact/hooks';
 import { CircleHelp, Eye, EyeOff, Undo2 } from 'lucide-preact';
 import { ClinicDesk } from './components/ClinicDesk';
 import { hasCompletedTour, InteractiveTour, openTour } from './components/InteractiveTour';
+import { LatteFactorCard } from './components/LatteFactorCard';
 import { RationCharts } from './components/RationCharts';
 import { RationHeroCard } from './components/RationHeroCard';
 import { ReceiptRoll } from './components/ReceiptRoll';
+import { SpendHeatmap } from './components/SpendHeatmap';
 import { TabNav } from './components/TabNav';
 import { ThermalNumpad } from './components/ThermalNumpad';
 import { VaultsDesk } from './components/VaultsDesk';
@@ -169,6 +171,8 @@ export function App() {
 
             {currentTab === 'receipt' && (
               <>
+                <SpendHeatmap />
+                <LatteFactorCard />
                 <RationCharts />
                 <ReceiptRoll />
               </>

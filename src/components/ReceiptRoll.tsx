@@ -10,6 +10,7 @@ import { CATEGORY_META, CATEGORY_ORDER } from '../lib/smartTagger';
 import {
   dailyHistoryMap,
   removeTransaction,
+  selectedReceiptDate,
   settings,
   transactions,
   updateTransaction,
@@ -25,6 +26,7 @@ export function ReceiptRoll() {
   const s = settings.value;
   const allTxs = transactions.value.filter((t) => t.cycleId === s.activeCycleId);
   const historyMap = dailyHistoryMap.value;
+  const selectedDate = selectedReceiptDate.value;
 
   const [query, setQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState<FilterId>('all');
@@ -48,6 +50,7 @@ export function ReceiptRoll() {
 
   const normalizedQuery = query.trim().toLowerCase();
   const filtered = allTxs.filter((tx) => {
+    if (selectedDate && tx.dateKey !== selectedDate) return false;
     if (activeFilter === 'income' && tx.type !== 'income') return false;
     if (activeFilter === 'sweep' && tx.type !== 'sweep') return false;
     if (
@@ -187,6 +190,20 @@ export function ReceiptRoll() {
           >
             {dict.receipt.filterSweep}
           </button>
+
+          {selectedDate && (
+            <button
+              type="button"
+              onClick={() => {
+                void impactLight();
+                selectedReceiptDate.value = null;
+              }}
+              class="riso-btn px-3 py-1.5 rounded-full text-xs font-bold bg-sunbeam text-sunbeam-ink flex items-center gap-1 shrink-0"
+            >
+              <span>{dict.receipt.dateFilterPill(formatReceiptDate(selectedDate, undefined, currentLang))}</span>
+              <X class="w-3 h-3" strokeWidth={2.5} />
+            </button>
+          )}
         </div>
       </div>
 
