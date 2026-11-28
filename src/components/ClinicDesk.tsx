@@ -5,11 +5,13 @@ import {
   Archive,
   ChevronDown,
   ChevronUp,
+  CircleHelp,
   Download,
   Eye,
   EyeOff,
   FileSpreadsheet,
   FlaskConical,
+  Globe,
   RefreshCw,
   RotateCcw,
   Upload,
@@ -25,6 +27,7 @@ import {
   parseJsonBackup,
 } from '../lib/exportImport';
 import { impactLight, impactMedium, notifySuccess, notifyWarning } from '../lib/haptics';
+import { getDict, lang, setLang } from '../lib/i18n';
 import {
   completePaydayReset,
   cycles,
@@ -41,9 +44,11 @@ import {
   updateSettings,
 } from '../state/walletStore';
 
-const PASTEL_CONFETTI = ['#BDE8D5', '#FDE2B8', '#DDD3F8', '#C8E4FA', '#F9C6C9'];
+const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
 export function ClinicDesk() {
+  const currentLang = lang.value;
+  const dict = getDict(currentLang);
   const s = settings.value;
   const snap = rationSnapshot.value;
   const jarList = jars.value;
@@ -71,8 +76,8 @@ export function ClinicDesk() {
     if (!archivedStamp || !stampRef.current) return;
     gsap.fromTo(
       stampRef.current,
-      { scale: 1.45, opacity: 0, rotate: -10 },
-      { scale: 1, opacity: 1, rotate: -2.5, duration: 0.36, ease: 'back.out(2)' }
+      { scale: 1.4, opacity: 0, rotate: -6 },
+      { scale: 1, opacity: 1, rotate: -2, duration: 0.34, ease: 'back.out(2)' }
     );
     const t = window.setTimeout(() => setArchivedStamp(false), 3200);
     return () => window.clearTimeout(t);
@@ -84,7 +89,10 @@ export function ClinicDesk() {
 
     await completePaydayReset({
       summary: {
-        label: `${formatShortDate(snap.cycle.cycleStartKey)} - ${formatShortDate(snap.cycle.cycleEndKey)}`,
+        label: `${formatShortDate(snap.cycle.cycleStartKey, currentLang)} - ${formatShortDate(
+          snap.cycle.cycleEndKey,
+          currentLang
+        )}`,
         startDateKey: snap.cycle.cycleStartKey,
         endDateKey: snap.cycle.cycleEndKey,
         monthlyIncome: snap.monthlyIncome,
@@ -107,10 +115,10 @@ export function ClinicDesk() {
       particleCount: 65,
       spread: 72,
       origin: { y: 0.35 },
-      colors: PASTEL_CONFETTI,
+      colors: RISO_CONFETTI,
       disableForReducedMotion: true,
     });
-    showNotice('Cycle archived. Fresh ration cycle opened.');
+    showNotice(dict.notices.cycleArchived);
   };
 
   const handleExportCsv = async () => {
@@ -122,7 +130,9 @@ export function ClinicDesk() {
       content: csv,
       mimeType: 'text/csv;charset=utf-8;',
     });
-    showNotice(result === 'shared' ? `Shared ${filename}` : `Exported ${filename}`);
+    showNotice(
+      result === 'shared' ? dict.notices.sharedFile(filename) : dict.notices.exportedFile(filename)
+    );
   };
 
   const handleExportJson = async () => {
@@ -141,7 +151,9 @@ export function ClinicDesk() {
       content: json,
       mimeType: 'application/json;charset=utf-8;',
     });
-    showNotice(result === 'shared' ? `Shared ${filename}` : `Saved ${filename}`);
+    showNotice(
+      result === 'shared' ? dict.notices.sharedFile(filename) : dict.notices.exportedFile(filename)
+    );
   };
 
   const handleRestoreFile = async (e: Event) => {
@@ -158,51 +170,61 @@ export function ClinicDesk() {
       void notifySuccess();
     } catch (err) {
       void notifyWarning();
-      setRestoreError(err instanceof Error ? err.message : 'Unable to parse backup file.');
+      setRestoreError(err instanceof Error ? err.message : dict.clinic.invalidBackupErr);
     }
   };
 
   return (
     <div class="space-y-4">
       {/* Payday Reset Wizard Card */}
-      <section class="apothecary-card bg-mint/25 p-4 space-y-3">
+      <section class="riso-card bg-matcha/20 p-4 space-y-3">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <span class="rx-stamp text-[10px] bg-mint text-mint-ink">PAYDAY RESET WIZARD</span>
-            <h2 class="font-display text-base font-bold text-ink mt-1">
-              Close &amp; Archive Current Cycle
+            <span class="riso-pill text-[10px] bg-matcha text-matcha-ink">
+              {dict.clinic.wizardBadge}
+            </span>
+            <h2 class="font-display text-base font-bold text-ink mt-1.5">
+              {dict.clinic.wizardTitle}
             </h2>
           </div>
           {archivedStamp && (
-            <div ref={stampRef} class="rx-stamp text-xs bg-mint text-mint-ink">
-              CYCLE ARCHIVED
+            <div ref={stampRef} class="riso-pill text-[11px] bg-matcha text-matcha-ink">
+              {dict.clinic.archivedStamp}
             </div>
           )}
         </div>
 
         <div class="grid grid-cols-2 gap-2 text-xs">
-          <div class="bg-ivory border-2 border-ink rounded-xl p-2.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Cycle Window</div>
-            <div class="mono-num font-bold text-ink">
-              {formatShortDate(snap.cycle.cycleStartKey)} -&gt;{' '}
-              {formatShortDate(snap.cycle.cycleEndKey)}
+          <div class="bg-surface border border-border rounded-2xl p-2.5">
+            <div class="text-[10px] font-bold uppercase text-ink-muted">
+              {dict.clinic.cycleWindow}
+            </div>
+            <div class="mono-num font-bold text-ink mt-0.5">
+              {formatShortDate(snap.cycle.cycleStartKey, currentLang)} -&gt;{' '}
+              {formatShortDate(snap.cycle.cycleEndKey, currentLang)}
             </div>
           </div>
-          <div class="bg-ivory border-2 border-ink rounded-xl p-2.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Pool Leftover</div>
-            <div class="mono-num font-bold text-mint-ink">
+          <div class="bg-surface border border-border rounded-2xl p-2.5">
+            <div class="text-[10px] font-bold uppercase text-ink-muted">
+              {dict.clinic.poolLeftover}
+            </div>
+            <div class="mono-num font-bold text-matcha-ink mt-0.5">
               {formatRupiah(leftoverAmount, { privacy: s.privacyBlur })}
             </div>
           </div>
-          <div class="bg-ivory border-2 border-ink rounded-xl p-2.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Cycle Spent</div>
-            <div class="mono-num font-bold text-ink">
+          <div class="bg-surface border border-border rounded-2xl p-2.5">
+            <div class="text-[10px] font-bold uppercase text-ink-muted">
+              {dict.clinic.cycleSpent}
+            </div>
+            <div class="mono-num font-bold text-ink mt-0.5">
               {formatRupiah(snap.totalCycleSpent, { privacy: s.privacyBlur })}
             </div>
           </div>
-          <div class="bg-ivory border-2 border-ink rounded-xl p-2.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Already Swept</div>
-            <div class="mono-num font-bold text-lavender-ink">
+          <div class="bg-surface border border-border rounded-2xl p-2.5">
+            <div class="text-[10px] font-bold uppercase text-ink-muted">
+              {dict.clinic.alreadySwept}
+            </div>
+            <div class="mono-num font-bold text-lilac-ink mt-0.5">
               {formatRupiah(snap.totalCycleSwept, { privacy: s.privacyBlur })}
             </div>
           </div>
@@ -215,29 +237,26 @@ export function ClinicDesk() {
               void impactLight();
               setWizardStep('review');
             }}
-            class="tactile-btn w-full bg-ink text-ivory py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-2"
+            class="riso-btn w-full bg-ink text-white py-3 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-2"
           >
             <RefreshCw class="w-4 h-4" strokeWidth={2.25} />
-            <span>Start Payday Reset Wizard</span>
+            <span>{dict.clinic.startWizardBtn}</span>
           </button>
         )}
 
         {wizardStep === 'review' && (
-          <div class="bg-ivory border-2 border-ink rounded-2xl p-3 space-y-2.5">
+          <div class="bg-surface border border-border rounded-2xl p-3 space-y-2.5">
             <div class="text-xs font-bold text-ink">
-              Step 1/3 · Review Cycle ({snap.cycleTxCount} entries)
+              {dict.clinic.step1Title(snap.cycleTxCount)}
             </div>
-            <p class="text-xs text-ink-muted">
-              Archiving seals this cycle into your historical ledger while keeping all Fixed
-              Envelopes, Savings Jars, and 72h Quarantine items intact.
-            </p>
+            <p class="text-xs text-ink-muted">{dict.clinic.step1Body}</p>
             <div class="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setWizardStep('idle')}
-                class="tactile-btn bg-oat px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-surface-soft px-3 py-1.5 rounded-full text-xs font-bold text-ink"
               >
-                Cancel
+                {dict.clinic.cancel}
               </button>
               <button
                 type="button"
@@ -245,18 +264,18 @@ export function ClinicDesk() {
                   void impactLight();
                   setWizardStep(leftoverAmount > 0 && jarList.length > 0 ? 'sweep' : 'confirm');
                 }}
-                class="tactile-btn bg-mint text-mint-ink px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-matcha text-matcha-ink px-3.5 py-1.5 rounded-full text-xs font-bold"
               >
-                Next Step
+                {dict.clinic.nextStep}
               </button>
             </div>
           </div>
         )}
 
         {wizardStep === 'sweep' && (
-          <div class="bg-ivory border-2 border-ink rounded-2xl p-3 space-y-2.5">
+          <div class="bg-surface border border-border rounded-2xl p-3 space-y-2.5">
             <div class="text-xs font-bold text-ink">
-              Step 2/3 · Sweep {formatRupiah(leftoverAmount, { privacy: s.privacyBlur })} Surplus?
+              {dict.clinic.step2Title(formatRupiah(leftoverAmount, { privacy: s.privacyBlur }))}
             </div>
             <div class="flex flex-wrap gap-1.5">
               {jarList.map((jar) => (
@@ -265,10 +284,10 @@ export function ClinicDesk() {
                   type="button"
                   onClick={() => setSelectedJarId(jar.id)}
                   class={cn(
-                    'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold',
+                    'riso-btn px-3 py-1.5 rounded-full text-xs font-bold',
                     selectedJarId === jar.id
-                      ? 'bg-lavender text-lavender-ink'
-                      : 'bg-oat text-ink-muted'
+                      ? 'bg-lilac text-lilac-ink'
+                      : 'bg-surface-soft text-ink-muted'
                   )}
                 >
                   {jar.name}
@@ -278,20 +297,22 @@ export function ClinicDesk() {
                 type="button"
                 onClick={() => setSelectedJarId('')}
                 class={cn(
-                  'tactile-btn px-2.5 py-1.5 rounded-xl text-xs font-bold',
-                  selectedJarId === '' ? 'bg-butter text-butter-ink' : 'bg-oat text-ink-muted'
+                  'riso-btn px-3 py-1.5 rounded-full text-xs font-bold',
+                  selectedJarId === ''
+                    ? 'bg-sunbeam text-sunbeam-ink'
+                    : 'bg-surface-soft text-ink-muted'
                 )}
               >
-                Skip Sweep
+                {dict.clinic.skipSweep}
               </button>
             </div>
             <div class="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setWizardStep('review')}
-                class="tactile-btn bg-oat px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-surface-soft px-3 py-1.5 rounded-full text-xs font-bold text-ink"
               >
-                Back
+                {dict.clinic.back}
               </button>
               <button
                 type="button"
@@ -299,62 +320,119 @@ export function ClinicDesk() {
                   void impactLight();
                   setWizardStep('confirm');
                 }}
-                class="tactile-btn bg-mint text-mint-ink px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-matcha text-matcha-ink px-3.5 py-1.5 rounded-full text-xs font-bold"
               >
-                Confirm Plan
+                {dict.clinic.confirmPlan}
               </button>
             </div>
           </div>
         )}
 
         {wizardStep === 'confirm' && (
-          <div class="bg-ivory border-2 border-ink rounded-2xl p-3 space-y-2.5">
-            <div class="text-xs font-bold text-ink">Step 3/3 · Seal &amp; Open Fresh Cycle</div>
+          <div class="bg-surface border border-border rounded-2xl p-3 space-y-2.5">
+            <div class="text-xs font-bold text-ink">{dict.clinic.step3Title}</div>
             <p class="text-xs text-ink-muted">
               {selectedJarId && leftoverAmount > 0
-                ? `Sweeps ${formatRupiah(leftoverAmount, { privacy: s.privacyBlur })} into ${
-                    jarList.find((j) => j.id === selectedJarId)?.name ?? 'selected jar'
-                  } and resets daily ration pool.`
-                : 'Archives current cycle without sweeping surplus and starts a clean ledger.'}
+                ? dict.clinic.step3WithSweep(
+                    formatRupiah(leftoverAmount, { privacy: s.privacyBlur }),
+                    jarList.find((j) => j.id === selectedJarId)?.name ?? ''
+                  )
+                : dict.clinic.step3NoSweep}
             </p>
             <div class="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setWizardStep('idle')}
-                class="tactile-btn bg-oat px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-surface-soft px-3 py-1.5 rounded-full text-xs font-bold text-ink"
               >
-                Cancel
+                {dict.clinic.cancel}
               </button>
               <button
                 type="button"
                 onClick={() => void handleCompleteWizard()}
-                class="tactile-btn bg-ink text-ivory px-3 py-1.5 rounded-xl text-xs font-bold"
+                class="riso-btn bg-ink text-white px-3.5 py-1.5 rounded-full text-xs font-bold"
               >
-                Archive &amp; Start Fresh
+                {dict.clinic.archiveFresh}
               </button>
             </div>
           </div>
         )}
       </section>
 
-      {/* Clinical Preferences */}
-      <section class="apothecary-card p-4 space-y-3">
+      {/* Bedside Preferences */}
+      <section class="riso-card p-4 space-y-3">
         <div>
-          <span class="rx-stamp text-[10px] bg-butter text-butter-ink">CLINIC PREFERENCES</span>
-          <h2 class="font-display text-base font-bold text-ink mt-1">Bedside Settings</h2>
+          <span class="riso-pill text-[10px] bg-sunbeam text-sunbeam-ink">
+            {dict.clinic.prefsBadge}
+          </span>
+          <h2 class="font-display text-base font-bold text-ink mt-1.5">
+            {dict.clinic.prefsTitle}
+          </h2>
         </div>
 
         <div class="space-y-2">
-          <div class="flex items-center justify-between gap-3 bg-oat border-2 border-ink rounded-2xl px-3 py-2.5">
+          {/* Language Switcher */}
+          <div class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <Globe class="w-4 h-4 text-ink shrink-0" strokeWidth={2.25} />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink">{dict.clinic.languageTitle}</div>
+                <div class="text-[11px] text-ink-muted">{dict.clinic.languageSub}</div>
+              </div>
+            </div>
+            <div class="inline-flex items-center rounded-full bg-surface border border-border p-0.5 shrink-0">
+              {(['id', 'en'] as const).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => {
+                    void impactLight();
+                    setLang(code);
+                    void updateSettings({ language: code });
+                  }}
+                  class={cn(
+                    'riso-btn px-2.5 py-1 rounded-full font-mono text-[11px] font-bold uppercase',
+                    currentLang === code ? 'bg-ink text-white' : 'text-ink-muted'
+                  )}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Replay Guided Tour */}
+          <div class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <CircleHelp class="w-4 h-4 text-sunbeam-ink shrink-0" strokeWidth={2.25} />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink">{dict.clinic.tourTitle}</div>
+                <div class="text-[11px] text-ink-muted">{dict.clinic.tourSub}</div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void impactLight();
+                window.dispatchEvent(new CustomEvent('walletomy:open-tour'));
+              }}
+              class="riso-btn bg-sunbeam text-sunbeam-ink px-3 py-1.5 rounded-full text-xs font-bold shrink-0"
+            >
+              {dict.clinic.replayTourBtn}
+            </button>
+          </div>
+
+          {/* Privacy Blur */}
+          <div class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
             <div class="flex items-center gap-2.5 min-w-0">
               {s.privacyBlur ? (
                 <EyeOff class="w-4 h-4 text-ink shrink-0" strokeWidth={2.25} />
               ) : (
                 <Eye class="w-4 h-4 text-ink shrink-0" strokeWidth={2.25} />
               )}
-              <div>
-                <div class="text-xs font-bold text-ink">Privacy Blur (Rp •••.•••)</div>
-                <div class="text-[11px] text-ink-muted">Mask all balances in public places</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink">{dict.clinic.privacyTitle}</div>
+                <div class="text-[11px] text-ink-muted">{dict.clinic.privacySub}</div>
               </div>
             </div>
             <button
@@ -364,20 +442,23 @@ export function ClinicDesk() {
                 void updateSettings({ privacyBlur: !s.privacyBlur });
               }}
               class={cn(
-                'tactile-btn px-3 py-1 rounded-xl mono-num text-xs font-bold shrink-0',
-                s.privacyBlur ? 'bg-mint text-mint-ink' : 'bg-ivory text-ink-muted'
+                'riso-btn px-3 py-1 rounded-full mono-num text-xs font-bold shrink-0',
+                s.privacyBlur
+                  ? 'bg-matcha text-matcha-ink'
+                  : 'bg-surface border border-border text-ink-muted'
               )}
             >
-              {s.privacyBlur ? 'ON' : 'OFF'}
+              {s.privacyBlur ? dict.clinic.on : dict.clinic.off}
             </button>
           </div>
 
-          <div class="flex items-center justify-between gap-3 bg-oat border-2 border-ink rounded-2xl px-3 py-2.5">
+          {/* Tactile Haptics */}
+          <div class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
             <div class="flex items-center gap-2.5 min-w-0">
               <Vibrate class="w-4 h-4 text-ink shrink-0" strokeWidth={2.25} />
-              <div>
-                <div class="text-xs font-bold text-ink">Tactile Haptics</div>
-                <div class="text-[11px] text-ink-muted">Numpad clicks and stamp feedback</div>
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-ink">{dict.clinic.hapticsTitle}</div>
+                <div class="text-[11px] text-ink-muted">{dict.clinic.hapticsSub}</div>
               </div>
             </div>
             <button
@@ -386,18 +467,21 @@ export function ClinicDesk() {
                 void updateSettings({ hapticsEnabled: !s.hapticsEnabled });
               }}
               class={cn(
-                'tactile-btn px-3 py-1 rounded-xl mono-num text-xs font-bold shrink-0',
-                s.hapticsEnabled ? 'bg-mint text-mint-ink' : 'bg-ivory text-ink-muted'
+                'riso-btn px-3 py-1 rounded-full mono-num text-xs font-bold shrink-0',
+                s.hapticsEnabled
+                  ? 'bg-matcha text-matcha-ink'
+                  : 'bg-surface border border-border text-ink-muted'
               )}
             >
-              {s.hapticsEnabled ? 'ON' : 'OFF'}
+              {s.hapticsEnabled ? dict.clinic.on : dict.clinic.off}
             </button>
           </div>
 
-          <label class="flex items-center justify-between gap-3 bg-oat border-2 border-ink rounded-2xl px-3 py-2.5">
-            <div>
-              <div class="text-xs font-bold text-ink">Work Hours / Month</div>
-              <div class="text-[11px] text-ink-muted">Used to convert price tags into work hours</div>
+          {/* Work Hours */}
+          <label class="flex items-center justify-between gap-3 riso-well px-3 py-2.5">
+            <div class="min-w-0">
+              <div class="text-xs font-bold text-ink">{dict.clinic.workHoursTitle}</div>
+              <div class="text-[11px] text-ink-muted">{dict.clinic.workHoursSub}</div>
             </div>
             <input
               type="number"
@@ -406,44 +490,47 @@ export function ClinicDesk() {
               inputMode="numeric"
               value={String(s.workHoursPerMonth)}
               onInput={(e) => {
-                const hrs = Math.min(400, Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value) || 160)));
+                const hrs = Math.min(
+                  400,
+                  Math.max(1, Math.trunc(Number((e.target as HTMLInputElement).value) || 160))
+                );
                 void updateSettings({ workHoursPerMonth: hrs });
               }}
-              class="w-20 bg-ivory border-2 border-ink rounded-xl px-2.5 py-1 mono-num text-sm font-bold text-ink text-right"
+              class="w-20 bg-surface border border-border rounded-xl px-2.5 py-1 mono-num text-sm font-bold text-ink text-right shrink-0"
             />
           </label>
         </div>
       </section>
 
-      {/* Local Data Ownership & Demo Toggle */}
-      <section class="apothecary-card p-4 space-y-3">
+      {/* Local Data Ownership & Exports */}
+      <section data-tour="data-portability" class="riso-card p-4 space-y-3">
         <div>
-          <span class="rx-stamp text-[10px] bg-sky text-sky-ink">ZERO CLOUD · LOCAL ONLY</span>
-          <h2 class="font-display text-base font-bold text-ink mt-1">
-            Data Ownership &amp; Exports
+          <span class="riso-pill text-[10px] bg-porcelain text-porcelain-ink">
+            {dict.clinic.dataBadge}
+          </span>
+          <h2 class="font-display text-base font-bold text-ink mt-1.5">
+            {dict.clinic.dataTitle}
           </h2>
-          <p class="text-xs text-ink-muted">
-            Everything stays in your device&apos;s IndexedDB drawer. Export or restore anytime.
-          </p>
+          <p class="text-xs text-ink-muted">{dict.clinic.dataSubtitle}</p>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => void handleExportCsv()}
-            class="tactile-btn bg-mint text-mint-ink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            class="riso-btn bg-matcha text-matcha-ink py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <FileSpreadsheet class="w-4 h-4" strokeWidth={2.25} />
-            <span>Export .CSV (UTF-8 BOM)</span>
+            <span>{dict.clinic.exportCsv}</span>
           </button>
 
           <button
             type="button"
             onClick={() => void handleExportJson()}
-            class="tactile-btn bg-sky text-sky-ink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            class="riso-btn bg-porcelain text-porcelain-ink py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <Download class="w-4 h-4" strokeWidth={2.25} />
-            <span>Backup Full .JSON</span>
+            <span>{dict.clinic.backupJson}</span>
           </button>
 
           <button
@@ -452,10 +539,10 @@ export function ClinicDesk() {
               void impactLight();
               fileInputRef.current?.click();
             }}
-            class="tactile-btn bg-ivory text-ink py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5"
+            class="riso-btn bg-surface-soft border border-border text-ink py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5"
           >
             <Upload class="w-4 h-4" strokeWidth={2.25} />
-            <span>Restore .JSON Backup</span>
+            <span>{dict.clinic.restoreJson}</span>
           </button>
           <input
             ref={fileInputRef}
@@ -472,40 +559,42 @@ export function ClinicDesk() {
               void toggleDemoData();
             }}
             class={cn(
-              'tactile-btn py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5',
-              s.demoMode ? 'bg-butter text-butter-ink' : 'bg-lavender text-lavender-ink'
+              'riso-btn py-2.5 px-3 rounded-2xl text-xs font-bold flex items-center justify-center gap-1.5',
+              s.demoMode
+                ? 'bg-sunbeam text-sunbeam-ink'
+                : 'bg-lilac text-lilac-ink'
             )}
           >
             <FlaskConical class="w-4 h-4" strokeWidth={2.25} />
-            <span>{s.demoMode ? 'Clear Demo -> Blank' : 'Load Realistic Demo Data'}</span>
+            <span>{s.demoMode ? dict.clinic.clearDemo : dict.clinic.loadDemo}</span>
           </button>
         </div>
 
         {restoreError && (
-          <div class="bg-coral border-2 border-ink rounded-xl px-3 py-2 text-xs font-bold text-coral-ink">
+          <div class="bg-terracotta rounded-2xl px-3 py-2 text-xs font-bold text-terracotta-ink">
             {restoreError}
           </div>
         )}
 
-        <div class="pt-1 border-t-2 border-dashed border-rule flex items-center justify-between gap-2">
-          <span class="text-[11px] font-semibold text-ink-muted">Start completely blank</span>
+        <div class="pt-2 border-t border-dashed border-border flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-ink-muted">{dict.clinic.blankStart}</span>
           {!confirmWipe ? (
             <button
               type="button"
               onClick={() => setConfirmWipe(true)}
-              class="tactile-btn bg-oat text-coral-ink px-2.5 py-1 rounded-xl text-[11px] font-bold flex items-center gap-1"
+              class="riso-btn bg-surface-soft text-terracotta-ink px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1"
             >
               <RotateCcw class="w-3.5 h-3.5" />
-              <span>Wipe Ledger</span>
+              <span>{dict.clinic.wipeBtn}</span>
             </button>
           ) : (
             <div class="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setConfirmWipe(false)}
-                class="tactile-btn bg-ivory px-2 py-1 rounded-xl text-[11px] font-bold"
+                class="riso-btn bg-surface-soft px-3 py-1 rounded-full text-[11px] font-bold"
               >
-                Cancel
+                {dict.clinic.cancel}
               </button>
               <button
                 type="button"
@@ -514,9 +603,9 @@ export function ClinicDesk() {
                   setConfirmWipe(false);
                   void resetAllBlank();
                 }}
-                class="tactile-btn bg-coral text-coral-ink px-2.5 py-1 rounded-xl text-[11px] font-bold"
+                class="riso-btn bg-terracotta text-terracotta-ink px-3 py-1 rounded-full text-[11px] font-bold"
               >
-                Confirm Wipe
+                {dict.clinic.confirmWipeBtn}
               </button>
             </div>
           )}
@@ -524,7 +613,7 @@ export function ClinicDesk() {
       </section>
 
       {/* Archived Cycles Ledger */}
-      <section class="apothecary-card p-4 space-y-2.5">
+      <section class="riso-card p-4 space-y-2.5">
         <button
           type="button"
           onClick={() => {
@@ -536,7 +625,7 @@ export function ClinicDesk() {
           <div class="flex items-center gap-2">
             <Archive class="w-4 h-4 text-ink" strokeWidth={2.25} />
             <span class="font-display text-sm font-bold text-ink">
-              Archived Cycles ({cycleList.length})
+              {dict.clinic.archivedCyclesTitle(cycleList.length)}
             </span>
           </div>
           {cyclesExpanded ? (
@@ -549,26 +638,23 @@ export function ClinicDesk() {
         {cyclesExpanded && (
           <div class="space-y-2 pt-1">
             {cycleList.length === 0 ? (
-              <p class="text-xs text-ink-muted">
-                No archived payday cycles yet. Complete the Payday Reset Wizard above when a month
-                closes.
-              </p>
+              <p class="text-xs text-ink-muted">{dict.clinic.noArchivedCycles}</p>
             ) : (
               cycleList.map((c) => (
-                <div
-                  key={c.id}
-                  class="bg-oat border-2 border-ink rounded-xl p-2.5 space-y-1 text-xs"
-                >
+                <div key={c.id} class="riso-well p-3 space-y-1 text-xs">
                   <div class="flex items-center justify-between gap-2 font-bold">
                     <span class="mono-num text-ink">{c.label}</span>
-                    <span class="mono-num text-mint-ink">
-                      Leftover: {formatRupiah(c.leftoverAmount, { privacy: s.privacyBlur })}
+                    <span class="mono-num text-matcha-ink">
+                      {dict.clinic.leftoverPrefix}{' '}
+                      {formatRupiah(c.leftoverAmount, { privacy: s.privacyBlur })}
                     </span>
                   </div>
                   <div class="mono-num text-[11px] text-ink-muted">
-                    Spent: {formatRupiah(c.totalSpent, { privacy: s.privacyBlur })} · Swept:{' '}
+                    {dict.clinic.spentPrefix}{' '}
+                    {formatRupiah(c.totalSpent, { privacy: s.privacyBlur })} ·{' '}
+                    {dict.clinic.sweptPrefix}{' '}
                     {formatRupiah(c.totalSwept, { privacy: s.privacyBlur })} · {c.transactionCount}{' '}
-                    items
+                    {dict.clinic.itemsSuffix}
                   </div>
                 </div>
               ))

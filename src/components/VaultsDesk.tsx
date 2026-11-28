@@ -1,7 +1,8 @@
+import { impactLight } from '../lib/haptics';
+import { getDict, lang } from '../lib/i18n';
 import { EnvelopesPanel } from './EnvelopesPanel';
 import { ImpulseQuarantinePanel } from './ImpulseQuarantinePanel';
 import { SavingsJarsPanel } from './SavingsJarsPanel';
-import { impactLight } from '../lib/haptics';
 
 function jumpTo(id: string) {
   void impactLight();
@@ -9,29 +10,31 @@ function jumpTo(id: string) {
 }
 
 export function VaultsDesk() {
+  const dict = getDict(lang.value);
+
   return (
-    <div class="space-y-4">
+    <div data-tour="vaults-section" class="space-y-4">
       <div class="grid grid-cols-3 gap-2">
         <button
           type="button"
           onClick={() => jumpTo('vaults-envelopes')}
-          class="tactile-btn bg-lavender text-lavender-ink py-1.5 px-2 rounded-xl text-xs font-bold"
+          class="riso-btn bg-lilac text-lilac-ink py-2 px-2 min-h-[40px] rounded-2xl text-xs font-bold truncate"
         >
-          Envelopes
+          {dict.vaults.jumpEnvelopes}
         </button>
         <button
           type="button"
           onClick={() => jumpTo('vaults-jars')}
-          class="tactile-btn bg-mint text-mint-ink py-1.5 px-2 rounded-xl text-xs font-bold"
+          class="riso-btn bg-matcha text-matcha-ink py-2 px-2 min-h-[40px] rounded-2xl text-xs font-bold truncate"
         >
-          Milestone Jars
+          {dict.vaults.jumpJars}
         </button>
         <button
           type="button"
           onClick={() => jumpTo('vaults-quarantine')}
-          class="tactile-btn bg-sky text-sky-ink py-1.5 px-2 rounded-xl text-xs font-bold"
+          class="riso-btn bg-porcelain text-porcelain-ink py-2 px-2 min-h-[40px] rounded-2xl text-xs font-bold truncate"
         >
-          72h Ward
+          {dict.vaults.jumpQuarantine}
         </button>
       </div>
 

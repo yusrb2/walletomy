@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import confetti from 'canvas-confetti';
 import gsap from 'gsap';
-import { ArrowDownToLine, CalendarClock, Eye, EyeOff, FlaskConical, Vault } from 'lucide-preact';
+import { ArrowDownToLine, CalendarClock, FlaskConical, Vault } from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { formatRupiah } from '../lib/currency';
 import { impactLight, notifySuccess } from '../lib/haptics';
+import { getDiagnosisCopy, getDict, lang } from '../lib/i18n';
 import {
   activeTab,
   jars,
@@ -13,12 +14,13 @@ import {
   settings,
   sweepLeftoverToJar,
   transactions,
-  updateSettings,
 } from '../state/walletStore';
 
-const PASTEL_CONFETTI = ['#BDE8D5', '#FDE2B8', '#DDD3F8', '#C8E4FA', '#F9C6C9'];
+const RISO_CONFETTI = ['#C9E8D7', '#FAF0BE', '#D5D9FA', '#CBE7F5', '#F7D1C4'];
 
 export function RationHeroCard() {
+  const currentLang = lang.value;
+  const dict = getDict(currentLang);
   const snap = rationSnapshot.value;
   const s = settings.value;
   const jarList = jars.value;
@@ -48,8 +50,8 @@ export function RationHeroCard() {
     if (!sweepStampLabel || !stampRef.current) return;
     gsap.fromTo(
       stampRef.current,
-      { scale: 1.5, opacity: 0, rotate: -9 },
-      { scale: 1, opacity: 1, rotate: -3, duration: 0.36, ease: 'back.out(2)' }
+      { scale: 1.4, opacity: 0, rotate: -6 },
+      { scale: 1, opacity: 1, rotate: -2, duration: 0.34, ease: 'back.out(2)' }
     );
     const timer = window.setTimeout(() => setSweepStampLabel(null), 2800);
     return () => window.clearTimeout(timer);
@@ -61,12 +63,12 @@ export function RationHeroCard() {
     setPickingJar(false);
     await sweepLeftoverToJar(jarId, sweepVal);
     void notifySuccess();
-    setSweepStampLabel(`SWEPT TO ${jarName.toUpperCase()}`);
+    setSweepStampLabel(dict.ration.sweptStamp(jarName));
     confetti({
       particleCount: 52,
       spread: 60,
       origin: { y: 0.35 },
-      colors: PASTEL_CONFETTI,
+      colors: RISO_CONFETTI,
       disableForReducedMotion: true,
     });
   };
@@ -74,105 +76,152 @@ export function RationHeroCard() {
   const statusTone =
     snap.healthStatus === 'safe'
       ? {
-          cardBg: 'bg-mint/35',
-          badgeBg: 'bg-mint text-mint-ink',
-          barFill: 'bg-mint',
-          label: 'RATION STEADY',
+          badgeBg: 'bg-matcha text-matcha-ink',
+          ringStroke: '#164A32',
+          ringTrack: '#DFEDE5',
+          tintBg: 'bg-matcha/20',
         }
       : snap.healthStatus === 'caution'
       ? {
-          cardBg: 'bg-butter/45',
-          badgeBg: 'bg-butter text-butter-ink',
-          barFill: 'bg-butter',
-          label: 'RATION THINNING',
+          badgeBg: 'bg-sunbeam text-sunbeam-ink',
+          ringStroke: '#63510C',
+          ringTrack: '#EFE8CA',
+          tintBg: 'bg-sunbeam/25',
         }
       : {
-          cardBg: 'bg-coral/40',
-          badgeBg: 'bg-coral text-coral-ink',
-          barFill: 'bg-coral',
-          label: 'OVER RATION',
+          badgeBg: 'bg-terracotta text-terracotta-ink',
+          ringStroke: '#6E2B19',
+          ringTrack: '#F3DDD6',
+          tintBg: 'bg-terracotta/25',
         };
 
-  const progressPct = Math.round(snap.progressRatio * 100);
+  // Percentage of today's ration remaining
+  const remainingPct =
+    snap.todayAllowance <= 0
+      ? snap.todayRemaining > 0
+        ? 100
+        : 0
+      : Math.max(0, Math.min(100, Math.round((snap.todayRemaining / snap.todayAllowance) * 100)));
+
+  const ringRadius = 35;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringOffset = ringCircumference * (1 - remainingPct / 100);
 
   return (
-    <section class={cn('apothecary-card p-4 sm:p-5 space-y-3.5', statusTone.cardBg)}>
-      {/* Top Prescription Strip */}
-      <div class="flex items-center justify-between gap-2 flex-wrap">
-        <div class="flex items-center gap-2">
-          <span class={cn('rx-stamp text-[11px]', statusTone.badgeBg)}>{statusTone.label}</span>
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-ivory border-2 border-ink text-[11px] font-bold text-ink">
-            <CalendarClock class="w-3.5 h-3.5" strokeWidth={2.25} />
-            <span class="mono-num">{snap.cycle.daysUntilNextPayday}d</span>
-            <span>to payday</span>
-          </span>
+    <section
+      data-tour="ration-hero"
+      class="riso-card p-4 sm:p-5 space-y-4 overflow-hidden relative"
+    >
+      {/* Asymmetric 2-Column Bento Ticket Summary */}
+      <div class="grid grid-cols-[1fr_auto] gap-3 items-center">
+        {/* Left: Status Pill + Safe Today Hero Figure + Micro-copy */}
+        <div class="min-w-0 space-y-1.5">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class={cn('riso-pill text-[10px]', statusTone.badgeBg)}>
+              {dict.ration.statusLabels[snap.healthStatus]}
+            </span>
+            {sweepStampLabel && (
+              <span
+                ref={stampRef}
+                class="riso-pill text-[10px] bg-lilac text-lilac-ink"
+              >
+                {sweepStampLabel}
+              </span>
+            )}
+          </div>
+
+          <div class="pt-0.5">
+            <div class="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              {dict.ration.safeTodayLabel}
+            </div>
+            <div
+              class={cn(
+                'font-display text-[30px] sm:text-[38px] font-bold tracking-tight leading-none tabular-nums break-words mt-0.5',
+                snap.todayRemaining < 0 ? 'text-terracotta-ink' : 'text-ink'
+              )}
+            >
+              {formatRupiah(displayAmount, { privacy: s.privacyBlur })}
+            </div>
+          </div>
+
+          <p class="text-xs sm:text-[13px] font-medium text-ink-muted leading-snug">
+            {getDiagnosisCopy(snap.healthStatus, currentLang)}
+          </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            void impactLight();
-            void updateSettings({ privacyBlur: !s.privacyBlur });
-          }}
-          class="tactile-btn bg-ivory px-2.5 py-1 rounded-xl flex items-center gap-1 text-[11px] font-bold text-ink"
-          aria-label={s.privacyBlur ? 'Reveal daily ration' : 'Mask daily ration'}
-        >
-          {s.privacyBlur ? (
-            <EyeOff class="w-3.5 h-3.5" strokeWidth={2.25} />
-          ) : (
-            <Eye class="w-3.5 h-3.5" strokeWidth={2.25} />
-          )}
-          <span>{s.privacyBlur ? 'Masked' : 'Hide'}</span>
-        </button>
-      </div>
-
-      {/* Hero Safe-to-Spend Number */}
-      <div class="space-y-1">
-        <div class="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-          Safe to spend today
-        </div>
-        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+        {/* Right: Circular SVG Radial Ring + Days to Payday Badge */}
+        <div class="flex flex-col items-center gap-1.5 shrink-0">
           <div
             class={cn(
-              'font-display text-4xl sm:text-[42px] font-bold tracking-tight leading-none tabular-nums',
-              snap.todayRemaining < 0 ? 'text-coral-ink' : 'text-ink'
+              'relative w-[88px] h-[88px] sm:w-[96px] sm:h-[96px] rounded-full flex items-center justify-center',
+              statusTone.tintBg
             )}
           >
-            {formatRupiah(displayAmount, { privacy: s.privacyBlur })}
-          </div>
-          {sweepStampLabel && (
-            <div ref={stampRef} class="rx-stamp text-[11px] bg-mint text-mint-ink">
-              {sweepStampLabel}
+            <svg viewBox="0 0 88 88" class="w-full h-full -rotate-90" aria-hidden="true">
+              <circle
+                cx="44"
+                cy="44"
+                r={ringRadius}
+                fill="none"
+                stroke={statusTone.ringTrack}
+                stroke-width="8"
+              />
+              <circle
+                cx="44"
+                cy="44"
+                r={ringRadius}
+                fill="none"
+                stroke={statusTone.ringStroke}
+                stroke-width="8"
+                stroke-linecap="round"
+                stroke-dasharray={ringCircumference}
+                stroke-dashoffset={ringOffset}
+                style={{ transition: 'stroke-dashoffset 320ms ease' }}
+              />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span class="mono-num text-sm sm:text-base font-bold text-ink leading-none">
+                {snap.todayRemaining < 0 ? '0%' : `${remainingPct}%`}
+              </span>
+              <span class="text-[9px] font-bold uppercase tracking-wide text-ink-muted mt-0.5">
+                {snap.todayRemaining < 0
+                  ? dict.ration.ringOverLabel
+                  : dict.ration.ringRemainingLabel}
+              </span>
             </div>
-          )}
+          </div>
+
+          <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-soft border border-border text-[10px] font-bold text-ink-muted mono-num">
+            <CalendarClock class="w-3 h-3 text-ink" strokeWidth={2.25} />
+            <span>{dict.ration.daysToPayday(snap.cycle.daysUntilNextPayday)}</span>
+          </span>
         </div>
-        <p class="text-xs sm:text-sm font-semibold text-ink-muted">{snap.diagnosisCopy}</p>
       </div>
 
-      {/* Pastel Progress Capsule */}
-      <div class="space-y-1.5">
-        <div class="h-3.5 w-full rounded-full bg-ivory border-2 border-ink overflow-hidden p-0.5">
-          <div
-            class={cn('h-full rounded-full transition-all duration-300', statusTone.barFill)}
-            style={{ width: `${Math.max(4, progressPct)}%` }}
-          />
-        </div>
-        <div class="grid grid-cols-3 gap-2 pt-0.5">
-          <div class="bg-ivory/90 border-2 border-ink rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Today&apos;s Cap</div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate">
+      {/* Perforated Ticket Divider + 3-Metric Rollover Strip */}
+      <div class="riso-perforation pt-3.5" data-tour="rollover-strip">
+        <div class="grid grid-cols-3 gap-2">
+          <div class="riso-well px-2.5 py-2 min-w-0">
+            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
+              {dict.ration.todayCap}
+            </div>
+            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
               {formatRupiah(snap.todayAllowance, { privacy: s.privacyBlur })}
             </div>
           </div>
-          <div class="bg-ivory/90 border-2 border-ink rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Spent Today</div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate">
+          <div class="riso-well px-2.5 py-2 min-w-0">
+            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
+              {dict.ration.spentToday}
+            </div>
+            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
               {formatRupiah(snap.spentToday, { privacy: s.privacyBlur })}
             </div>
           </div>
-          <div class="bg-ivory/90 border-2 border-ink rounded-xl px-2.5 py-1.5">
-            <div class="text-[10px] font-bold uppercase text-ink-muted">Tomorrow Est.</div>
-            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate">
+          <div class="riso-well px-2.5 py-2 min-w-0">
+            <div class="text-[10px] font-bold uppercase text-ink-muted truncate">
+              {dict.ration.tomorrowEst}
+            </div>
+            <div class="mono-num text-xs sm:text-sm font-bold text-ink truncate mt-0.5">
               {formatRupiah(snap.projectedTomorrowAllowance, { privacy: s.privacyBlur })}
             </div>
           </div>
@@ -181,7 +230,7 @@ export function RationHeroCard() {
 
       {/* 1-Tap Sweep Today's Leftover to Jar */}
       {snap.todayRemaining > 0 && jarList.length > 0 && (
-        <div class="space-y-2 pt-0.5">
+        <div class="space-y-2">
           {!pickingJar ? (
             <button
               type="button"
@@ -193,26 +242,26 @@ export function RationHeroCard() {
                   setPickingJar(true);
                 }
               }}
-              class="tactile-btn w-full bg-lavender text-lavender-ink rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold"
+              class="riso-btn w-full bg-lilac text-lilac-ink rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold"
             >
-              <span class="flex items-center gap-2">
+              <span class="flex items-center gap-2 min-w-0">
                 <ArrowDownToLine class="w-4 h-4 shrink-0" strokeWidth={2.25} />
-                <span>Sweep Today&apos;s Leftover to Jar</span>
+                <span class="truncate">{dict.ration.sweepToJar}</span>
               </span>
-              <span class="mono-num font-bold">
+              <span class="mono-num font-bold shrink-0">
                 {formatRupiah(snap.todayRemaining, { privacy: s.privacyBlur })}
               </span>
             </button>
           ) : (
-            <div class="bg-ivory border-2 border-ink rounded-xl p-2.5 space-y-2">
+            <div class="riso-well p-3 space-y-2">
               <div class="flex items-center justify-between text-xs font-bold text-ink">
-                <span>Choose destination jar:</span>
+                <span>{dict.ration.chooseJar}</span>
                 <button
                   type="button"
                   onClick={() => setPickingJar(false)}
                   class="text-ink-muted underline cursor-pointer"
                 >
-                  Cancel
+                  {dict.ration.cancel}
                 </button>
               </div>
               <div class="flex flex-wrap gap-2">
@@ -221,7 +270,7 @@ export function RationHeroCard() {
                     key={jar.id}
                     type="button"
                     onClick={() => void handleSweepToJar(jar.id, jar.name)}
-                    class="tactile-btn bg-lavender text-lavender-ink px-3 py-1.5 rounded-xl text-xs font-bold"
+                    class="riso-btn bg-lilac text-lilac-ink px-3 py-1.5 rounded-full text-xs font-bold"
                   >
                     {jar.name}
                   </button>
@@ -234,21 +283,21 @@ export function RationHeroCard() {
 
       {/* Subtle Starter Onboarding Strip */}
       {isEmptyStarter && (
-        <div class="bg-ivory border-2 border-ink rounded-xl p-2.5 flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-xs font-semibold text-ink-muted">
-            Blank prescription ready. Try sample numbers or set your paycheck.
+        <div class="riso-well p-3 flex items-center justify-between gap-2.5 flex-wrap">
+          <span class="text-xs font-medium text-ink-muted leading-snug">
+            {dict.ration.starterPrompt}
           </span>
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => {
                 void impactLight();
                 void loadDemoDataNow();
               }}
-              class="tactile-btn bg-sky text-sky-ink px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1"
+              class="riso-btn bg-porcelain text-porcelain-ink px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1"
             >
               <FlaskConical class="w-3.5 h-3.5" strokeWidth={2.25} />
-              <span>Load Demo</span>
+              <span>{dict.ration.loadDemo}</span>
             </button>
             <button
               type="button"
@@ -256,10 +305,10 @@ export function RationHeroCard() {
                 void impactLight();
                 activeTab.value = 'vaults';
               }}
-              class="tactile-btn bg-oat text-ink px-2.5 py-1 rounded-lg text-[11px] font-bold flex items-center gap-1"
+              class="riso-btn bg-surface border border-border text-ink px-3 py-1.5 rounded-full text-[11px] font-bold flex items-center gap-1"
             >
               <Vault class="w-3.5 h-3.5" strokeWidth={2.25} />
-              <span>Paycheck</span>
+              <span>{dict.ration.setupPaycheck}</span>
             </button>
           </div>
         </div>

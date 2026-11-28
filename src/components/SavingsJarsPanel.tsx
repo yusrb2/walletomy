@@ -3,6 +3,7 @@ import { PiggyBank, Plus, Trash2, X } from 'lucide-preact';
 import { cn } from '../lib/cn';
 import { formatRupiah } from '../lib/currency';
 import { impactLight, impactMedium, notifySuccess } from '../lib/haptics';
+import { getDict, lang } from '../lib/i18n';
 import {
   depositToJar,
   jars,
@@ -15,6 +16,7 @@ import {
 const MILESTONES = [25, 50, 75, 100];
 
 export function SavingsJarsPanel() {
+  const dict = getDict(lang.value);
   const jarList = jars.value;
   const avgSurplus = sevenDayAvgSurplus.value;
   const privacy = settings.value.privacyBlur;
@@ -52,13 +54,13 @@ export function SavingsJarsPanel() {
   };
 
   return (
-    <section id="vaults-jars" class="apothecary-card p-4 space-y-3">
+    <section id="vaults-jars" class="riso-card p-4 space-y-3">
       <div class="flex items-start justify-between gap-2">
         <div>
-          <span class="rx-stamp text-[10px] bg-mint text-mint-ink">MILESTONE JARS</span>
-          <h2 class="font-display text-base font-bold text-ink mt-1 flex items-center gap-1.5">
-            <PiggyBank class="w-4 h-4 text-mint-ink" strokeWidth={2.25} />
-            <span>Surplus Apothecary Jars</span>
+          <span class="riso-pill text-[10px] bg-matcha text-matcha-ink">{dict.jars.badge}</span>
+          <h2 class="font-display text-base font-bold text-ink mt-1.5 flex items-center gap-1.5">
+            <PiggyBank class="w-4 h-4 text-matcha-ink" strokeWidth={2.25} />
+            <span>{dict.jars.title}</span>
           </h2>
         </div>
 
@@ -68,24 +70,21 @@ export function SavingsJarsPanel() {
             void impactLight();
             setAdding((v) => !v);
           }}
-          class="tactile-btn bg-mint text-mint-ink px-2.5 py-1 rounded-xl text-xs font-bold flex items-center gap-1 shrink-0"
+          class="riso-btn bg-matcha text-matcha-ink px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1 shrink-0"
         >
           {adding ? <X class="w-3.5 h-3.5" /> : <Plus class="w-3.5 h-3.5" />}
-          <span>{adding ? 'Close' : 'New Jar'}</span>
+          <span>{adding ? dict.jars.closeBtn : dict.jars.newJarBtn}</span>
         </button>
       </div>
 
       {adding && (
-        <form
-          onSubmit={(e) => void handleAddJar(e)}
-          class="bg-oat border-2 border-ink rounded-2xl p-3 space-y-2.5"
-        >
+        <form onSubmit={(e) => void handleAddJar(e)} class="riso-well p-3 space-y-2.5">
           <input
             type="text"
             value={newName}
             onInput={(e) => setNewName((e.target as HTMLInputElement).value)}
-            placeholder="Goal (e.g. Emergency Laptop Battery)"
-            class="w-full bg-ivory border-2 border-ink rounded-xl px-3 py-1.5 text-sm font-medium text-ink"
+            placeholder={dict.jars.goalPlaceholder}
+            class="w-full bg-surface border border-border rounded-xl px-3 py-2 text-sm font-medium text-ink"
           />
           <div class="grid grid-cols-2 gap-2">
             <input
@@ -93,32 +92,30 @@ export function SavingsJarsPanel() {
               inputMode="numeric"
               value={newTarget}
               onInput={(e) => setNewTarget((e.target as HTMLInputElement).value)}
-              placeholder="Target (Rp)"
-              class="bg-ivory border-2 border-ink rounded-xl px-3 py-1.5 mono-num text-sm font-bold text-ink"
+              placeholder={dict.jars.targetPlaceholder}
+              class="bg-surface border border-border rounded-xl px-3 py-2 mono-num text-sm font-bold text-ink"
             />
             <input
               type="number"
               inputMode="numeric"
               value={newInitial}
               onInput={(e) => setNewInitial((e.target as HTMLInputElement).value)}
-              placeholder="Saved so far (Rp)"
-              class="bg-ivory border-2 border-ink rounded-xl px-3 py-1.5 mono-num text-sm font-bold text-ink"
+              placeholder={dict.jars.initialPlaceholder}
+              class="bg-surface border border-border rounded-xl px-3 py-2 mono-num text-sm font-bold text-ink"
             />
           </div>
           <button
             type="submit"
-            class="tactile-btn w-full bg-ink text-ivory py-2 rounded-xl text-xs font-bold"
+            class="riso-btn w-full bg-ink text-white py-2.5 rounded-full text-xs font-bold"
           >
-            Create Milestone Jar
+            {dict.jars.createBtn}
           </button>
         </form>
       )}
 
       <div class="space-y-3">
         {jarList.length === 0 ? (
-          <p class="text-xs text-ink-muted">
-            No savings jars yet. Add one to sweep daily leftovers into concrete goals.
-          </p>
+          <p class="text-xs text-ink-muted">{dict.jars.emptyText}</p>
         ) : (
           jarList.map((jar) => {
             const pct =
@@ -134,10 +131,7 @@ export function SavingsJarsPanel() {
                 : null;
 
             return (
-              <div
-                key={jar.id}
-                class="bg-ivory border-2 border-ink rounded-2xl p-3.5 space-y-2.5"
-              >
+              <div key={jar.id} class="riso-well p-3.5 space-y-2.5">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
                     <div class="text-sm font-bold text-ink truncate">{jar.name}</div>
@@ -147,7 +141,7 @@ export function SavingsJarsPanel() {
                     </div>
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    <span class="mono-num text-xs font-bold px-2 py-0.5 rounded-lg bg-mint border-2 border-ink text-mint-ink">
+                    <span class="mono-num text-xs font-bold px-2.5 py-0.5 rounded-full bg-lilac text-lilac-ink">
                       {pct}%
                     </span>
                     <button
@@ -157,24 +151,24 @@ export function SavingsJarsPanel() {
                         void removeJar(jar.id);
                       }}
                       aria-label={`Delete ${jar.name}`}
-                      class="p-1.5 rounded-lg border-2 border-ink bg-coral/70 hover:bg-coral cursor-pointer"
+                      class="riso-btn p-1.5 rounded-full bg-terracotta/75 hover:bg-terracotta text-terracotta-ink"
                     >
-                      <Trash2 class="w-3.5 h-3.5 text-coral-ink" strokeWidth={2.25} />
+                      <Trash2 class="w-3.5 h-3.5" strokeWidth={2.25} />
                     </button>
                   </div>
                 </div>
 
                 {/* Progress Bar with 25% / 50% / 75% / 100% Milestone Markers */}
                 <div class="space-y-1">
-                  <div class="relative h-4 w-full rounded-full bg-oat border-2 border-ink overflow-hidden">
+                  <div class="relative h-3.5 w-full rounded-full bg-surface border border-border overflow-hidden">
                     <div
-                      class="h-full bg-mint transition-all duration-300"
+                      class="h-full bg-lilac transition-all duration-300"
                       style={{ width: `${pct}%` }}
                     />
                     {[25, 50, 75].map((mark) => (
                       <span
                         key={mark}
-                        class="absolute top-0 bottom-0 w-0.5 bg-ink/40"
+                        class="absolute top-0 bottom-0 w-px bg-ink/20"
                         style={{ left: `${mark}%` }}
                       />
                     ))}
@@ -183,7 +177,7 @@ export function SavingsJarsPanel() {
                     {MILESTONES.map((mark) => (
                       <span
                         key={mark}
-                        class={cn(pct >= mark ? 'text-mint-ink font-bold' : 'text-ink-muted')}
+                        class={cn(pct >= mark ? 'text-lilac-ink font-bold' : 'text-ink-muted')}
                       >
                         {mark}%
                       </span>
@@ -191,22 +185,14 @@ export function SavingsJarsPanel() {
                   </div>
                 </div>
 
-                {/* Live ETA & Manual Deposit */}
                 <div class="flex items-center justify-between gap-2 flex-wrap pt-0.5">
                   <span class="text-[11px] font-semibold text-ink-muted">
                     {etaDays === 0 ? (
-                      <span class="text-mint-ink font-bold">Goal filled. Prescription complete.</span>
+                      <span class="text-matcha-ink font-bold">{dict.jars.goalDone}</span>
                     ) : etaDays !== null ? (
-                      <>
-                        ETA:{' '}
-                        <span class="mono-num font-bold text-ink">{etaDays} days</span> at{' '}
-                        <span class="mono-num font-bold text-ink">
-                          {formatRupiah(avgSurplus, { privacy })}/d
-                        </span>{' '}
-                        7d avg surplus
-                      </>
+                      dict.jars.etaText(etaDays, formatRupiah(avgSurplus, { privacy }))
                     ) : (
-                      'ETA paused — build a 7-day surplus to project completion.'
+                      dict.jars.etaPaused
                     )}
                   </span>
 
@@ -216,30 +202,27 @@ export function SavingsJarsPanel() {
                       void impactLight();
                       setDepositJarId(depositJarId === jar.id ? null : jar.id);
                     }}
-                    class="tactile-btn bg-butter text-butter-ink px-2.5 py-1 rounded-xl text-xs font-bold"
+                    class="riso-btn bg-sunbeam text-sunbeam-ink px-3 py-1 rounded-full text-xs font-bold"
                   >
-                    + Deposit
+                    {dict.jars.depositBtn}
                   </button>
                 </div>
 
                 {depositJarId === jar.id && (
-                  <form
-                    onSubmit={(e) => void handleDeposit(e, jar.id)}
-                    class="flex items-center gap-2 pt-1"
-                  >
+                  <form onSubmit={(e) => void handleDeposit(e, jar.id)} class="flex items-center gap-2 pt-1">
                     <input
                       type="number"
                       inputMode="numeric"
                       value={depositAmount}
                       onInput={(e) => setDepositAmount((e.target as HTMLInputElement).value)}
-                      placeholder="Amount (Rp)"
-                      class="flex-1 bg-oat border-2 border-ink rounded-xl px-3 py-1.5 mono-num text-sm font-bold text-ink"
+                      placeholder={dict.jars.depositAmountPlaceholder}
+                      class="flex-1 bg-surface border border-border rounded-xl px-3 py-1.5 mono-num text-sm font-bold text-ink"
                     />
                     <button
                       type="submit"
-                      class="tactile-btn bg-mint text-mint-ink px-3 py-1.5 rounded-xl text-xs font-bold"
+                      class="riso-btn bg-matcha text-matcha-ink px-3.5 py-1.5 rounded-full text-xs font-bold"
                     >
-                      Add
+                      {dict.jars.addDepositBtn}
                     </button>
                   </form>
                 )}

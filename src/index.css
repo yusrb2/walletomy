@@ -1,23 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --color-oat: #FAF6F0;
-  --color-ivory: #FFFDF9;
-  --color-ink: #2D2622;
-  --color-ink-muted: #6C6058;
-  --color-shadow-warm: #E5DDD0;
-  --color-rule: #D6CCB9;
+  --color-canvas: #F2F4EF;
+  --color-surface: #FFFFFF;
+  --color-surface-soft: #F6F8F4;
+  --color-border: #DCE1D7;
+  --color-border-soft: #E3E8DF;
 
-  --color-mint: #BDE8D5;
-  --color-mint-ink: #1F5E45;
-  --color-butter: #FDE2B8;
-  --color-butter-ink: #7A4B0E;
-  --color-coral: #F9C6C9;
-  --color-coral-ink: #7D242B;
-  --color-lavender: #DDD3F8;
-  --color-lavender-ink: #433175;
-  --color-sky: #C8E4FA;
-  --color-sky-ink: #1E4D73;
+  --color-ink: #1E2623;
+  --color-ink-muted: #5E6B65;
+
+  --color-matcha: #C9E8D7;
+  --color-matcha-ink: #164A32;
+  --color-terracotta: #F7D1C4;
+  --color-terracotta-ink: #6E2B19;
+  --color-lilac: #D5D9FA;
+  --color-lilac-ink: #2B3270;
+  --color-sunbeam: #FAF0BE;
+  --color-sunbeam-ink: #63510C;
+  --color-porcelain: #CBE7F5;
+  --color-porcelain-ink: #184963;
 
   --font-display: 'Fredoka', ui-rounded, system-ui, sans-serif;
   --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
@@ -27,11 +29,12 @@
 @layer base {
   html,
   body {
-    background-color: #FAF6F0;
-    color: #2D2622;
+    background-color: #F2F4EF;
+    color: #1E2623;
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
     overscroll-behavior-y: contain;
+    overflow-x: clip;
   }
 
   button,
@@ -42,79 +45,82 @@
   }
 }
 
-.paper-canvas {
-  background-color: #FAF6F0;
+.riso-canvas {
+  background-color: #F2F4EF;
   background-image:
-    radial-gradient(#DFD6C7 0.75px, transparent 0.75px),
-    radial-gradient(#EAE2D5 0.75px, #FAF6F0 0.75px);
-  background-size: 22px 22px;
-  background-position: 0 0, 11px 11px;
+    radial-gradient(#D5DCD0 0.75px, transparent 0.75px),
+    radial-gradient(#E3E7DE 0.75px, #F2F4EF 0.75px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
 }
 
-.apothecary-card {
-  background-color: #FFFDF9;
-  border: 2px solid #2D2622;
-  box-shadow: 3px 3px 0px #E5DDD0;
-  border-radius: 18px;
+.riso-card {
+  background-color: #FFFFFF;
+  border: 1px solid #DCE1D7;
+  box-shadow: 0 6px 20px -4px rgba(32, 44, 39, 0.07);
+  border-radius: 24px;
 }
 
-.tactile-btn {
-  border: 2px solid #2D2622;
-  box-shadow: 0 3px 0 #2D2622;
-  transition: transform 80ms ease, box-shadow 80ms ease, background-color 120ms ease;
+.riso-well {
+  background-color: #F6F8F4;
+  border: 1px solid #E3E8DF;
+  border-radius: 16px;
+}
+
+.riso-btn {
+  transition: transform 90ms ease, background-color 140ms ease, box-shadow 140ms ease, opacity 140ms ease;
   cursor: pointer;
   user-select: none;
 }
 
-.tactile-btn:hover:not(:disabled) {
-  filter: brightness(0.985);
+.riso-btn:hover:not(:disabled) {
+  filter: brightness(0.98);
 }
 
-.tactile-btn:active:not(:disabled) {
-  transform: translateY(2px);
-  box-shadow: 0 1px 0 #2D2622;
+.riso-btn:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
-.tactile-btn:disabled {
-  opacity: 0.55;
+.riso-btn:disabled {
+  opacity: 0.45;
   cursor: not-allowed;
-  box-shadow: 0 1px 0 #2D2622;
-  transform: translateY(2px);
 }
 
-.receipt-slip {
-  position: relative;
-  background-color: #FFFDF9;
-  border: 2px solid #2D2622;
-  border-bottom: none;
-  border-radius: 14px 14px 0 0;
-  box-shadow: 3px 0px 0px #E5DDD0;
-}
-
-.receipt-zigzag {
-  position: relative;
-  height: 14px;
-  width: 100%;
-  background-image:
-    radial-gradient(circle at 8px 14px, #FAF6F0 8px, #2D2622 8.5px, #2D2622 10.2px, transparent 10.7px);
-  background-size: 16px 14px;
-  background-repeat: repeat-x;
-}
-
-.receipt-rule {
-  border-top: 2px dashed #D6CCB9;
-}
-
-.rx-stamp {
-  display: inline-block;
+.riso-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   font-family: var(--font-mono);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
-  border: 2px solid currentColor;
-  border-radius: 6px;
-  padding: 2px 8px;
-  transform: rotate(-2.5deg);
+  border-radius: 9999px;
+  padding: 3px 10px;
+}
+
+.riso-perforation {
+  position: relative;
+  border-top: 1.5px dashed #DCE1D7;
+}
+
+.riso-perforation::before,
+.riso-perforation::after {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background-color: #F2F4EF;
+  border: 1px solid #DCE1D7;
+}
+
+.riso-perforation::before {
+  left: -23px;
+}
+
+.riso-perforation::after {
+  right: -23px;
 }
 
 .mono-num {
@@ -122,6 +128,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-.safe-bottom-nav {
-  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
